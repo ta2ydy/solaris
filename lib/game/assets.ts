@@ -56,6 +56,7 @@ export interface EnemyRig {
 export interface VillageBuildResult {
   group: THREE.Group;
   torches: TorchRig[];
+  banners: THREE.Mesh[];
   forgeLight: THREE.PointLight;
   forgeEmbers: THREE.Mesh;
   npcSilhouette: THREE.Group;
@@ -92,31 +93,31 @@ export function createWarriorRig(textures: ProceduralTextureSet): WarriorRig {
   const torsoPivot = new THREE.Group();
   bodyPivot.add(torsoPivot);
 
-  // Dark Metallic PBR Armor Palette
+  // Sunlit Polished Steel & Royal Crimson PBR Armor Palette
   const obsidianSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x28303d,
-    metalness: 0.9,
-    roughness: 0.24,
+    color: 0x6b7a90,
+    metalness: 0.88,
+    roughness: 0.22,
   });
   const blackIronMat = new THREE.MeshStandardMaterial({
-    color: 0x13161e,
-    metalness: 0.84,
-    roughness: 0.44,
+    color: 0x262f3e,
+    metalness: 0.8,
+    roughness: 0.42,
   });
   const gunmetalEdgeMat = new THREE.MeshStandardMaterial({
-    color: 0x5d677a,
+    color: 0x9aa8bd,
     metalness: 0.92,
-    roughness: 0.18,
+    roughness: 0.16,
   });
   const antiqueGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xb68a38,
-    metalness: 0.92,
-    roughness: 0.24,
+    color: 0xd9a845,
+    metalness: 0.9,
+    roughness: 0.22,
   });
   const crimsonClothMat = new THREE.MeshStandardMaterial({
-    color: 0x5c1118,
-    metalness: 0.08,
-    roughness: 0.86,
+    color: 0xa11d27,
+    metalness: 0.06,
+    roughness: 0.84,
     side: THREE.DoubleSide,
   });
 
@@ -593,8 +594,8 @@ export function createWarriorRig(textures: ProceduralTextureSet): WarriorRig {
 
   // Curved Two-Handed Odachi Blade (Extruded Swept Profile in YZ plane -> X is thickness)
   const bladeMat = new THREE.MeshStandardMaterial({
-    color: 0xd0d9e8,
-    metalness: 0.95,
+    color: 0xedf3fc,
+    metalness: 0.94,
     roughness: 0.14,
   });
   const odachiShape = new THREE.Shape();
@@ -816,19 +817,19 @@ export function createShrineGate(x: number, z: number, textures: ProceduralTextu
   gate.position.set(x, 0, z);
 
   const lacquerWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x4d181a,
-    roughness: 0.68,
-    metalness: 0.1,
+    color: 0x7c2522,
+    roughness: 0.65,
+    metalness: 0.08,
   });
   const stoneMat = new THREE.MeshStandardMaterial({
     map: textures.stoneAlbedo,
-    roughness: 0.88,
+    roughness: 0.86,
     metalness: 0.06,
   });
   const bronzeMat = new THREE.MeshStandardMaterial({
-    color: 0xa68342,
-    metalness: 0.82,
-    roughness: 0.3,
+    color: 0xc99c46,
+    metalness: 0.84,
+    roughness: 0.28,
   });
 
   [-2.4, 2.4].forEach((px) => {
@@ -863,7 +864,68 @@ export function createShrineGate(x: number, z: number, textures: ProceduralTextu
 }
 
 /**
- * Multi-tier gnarled Dark Eastern Pine Tree.
+ * Wooden Eastern Gate for West & East village exits.
+ */
+export function createWoodenVillageGate(
+  x: number,
+  z: number,
+  rotY: number,
+  textures: ProceduralTextureSet,
+): THREE.Group {
+  const gate = new THREE.Group();
+  gate.position.set(x, 0, z);
+  gate.rotation.y = rotY;
+
+  const timberMat = new THREE.MeshStandardMaterial({
+    map: textures.barkAlbedo,
+    roughness: 0.82,
+    metalness: 0.05,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: textures.roofTileAlbedo,
+    roughness: 0.72,
+    metalness: 0.1,
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: textures.stoneAlbedo,
+    roughness: 0.86,
+  });
+
+  [-2.0, 2.0].forEach((px) => {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.65), stoneMat);
+    plinth.position.set(px, 0.225, 0);
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    gate.add(plinth);
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.6, 8), timberMat);
+    post.position.set(px, 2.0, 0);
+    post.castShadow = true;
+    gate.add(post);
+  });
+
+  const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.24, 0.28), timberMat);
+  crossBeam.position.y = 3.35;
+  crossBeam.castShadow = true;
+  gate.add(crossBeam);
+
+  const roofSlopeA = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.14, 1.15), roofMat);
+  roofSlopeA.position.set(0, 3.92, 0.44);
+  roofSlopeA.rotation.x = 0.34;
+  roofSlopeA.castShadow = true;
+  gate.add(roofSlopeA);
+
+  const roofSlopeB = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.14, 1.15), roofMat);
+  roofSlopeB.position.set(0, 3.92, -0.44);
+  roofSlopeB.rotation.x = -0.34;
+  roofSlopeB.castShadow = true;
+  gate.add(roofSlopeB);
+
+  return gate;
+}
+
+/**
+ * Multi-tier Sunlit Eastern Pine / Cedar Tree.
  */
 export function createEasternTree(
   x: number,
@@ -877,13 +939,18 @@ export function createEasternTree(
 
   const barkMat = new THREE.MeshStandardMaterial({
     map: textures.barkAlbedo,
-    roughness: 0.92,
+    roughness: 0.9,
     metalness: 0.02,
   });
 
-  const foliageMat = new THREE.MeshStandardMaterial({
-    color: 0x162b22,
-    roughness: 0.86,
+  const foliageLowMat = new THREE.MeshStandardMaterial({
+    color: 0x265830,
+    roughness: 0.84,
+    metalness: 0.03,
+  });
+  const foliageHighMat = new THREE.MeshStandardMaterial({
+    color: 0x35703c,
+    roughness: 0.82,
     metalness: 0.03,
   });
 
@@ -900,7 +967,6 @@ export function createEasternTree(
   upperTrunk.castShadow = true;
   tree.add(upperTrunk);
 
-  // Exposed root flares
   for (let i = 0; i < 3; i++) {
     const angle = (i * Math.PI * 2) / 3 + 0.4;
     const root = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.8), barkMat);
@@ -910,15 +976,17 @@ export function createEasternTree(
     tree.add(root);
   }
 
-  // Tiered asymmetrical pine boughs
   const canopyTiers = [
-    { x: -0.35, y: 2.75, z: 0.2, r: 1.55, h: 1.15 },
-    { x: 0.42, y: 3.45, z: -0.22, r: 1.35, h: 1.05 },
-    { x: -0.1, y: 4.15, z: 0.05, r: 1.15, h: 1.05 },
-    { x: 0.12, y: 4.85, z: 0.04, r: 0.78, h: 0.9 },
+    { x: -0.35, y: 2.75, z: 0.2, r: 1.55, h: 1.15, top: false },
+    { x: 0.42, y: 3.45, z: -0.22, r: 1.35, h: 1.05, top: false },
+    { x: -0.1, y: 4.15, z: 0.05, r: 1.15, h: 1.05, top: true },
+    { x: 0.12, y: 4.85, z: 0.04, r: 0.78, h: 0.9, top: true },
   ];
   canopyTiers.forEach((tier) => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 7), foliageMat);
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(tier.r, tier.h, 7),
+      tier.top ? foliageHighMat : foliageLowMat,
+    );
     cone.position.set(tier.x, tier.y, tier.z);
     cone.castShadow = true;
     cone.receiveShadow = true;
@@ -929,12 +997,285 @@ export function createEasternTree(
 }
 
 /**
- * Centerpiece Safe Village Square: octagonal cobblestone plaza, 4 torches,
- * Blacksmith Forge with glowing hearth + anvil + weapon rack, and NPC silhouette.
+ * Eastern Timber-and-Tiled-Roof Village Pavilion / House.
+ */
+export function createEasternHouse(
+  x: number,
+  z: number,
+  rotY: number,
+  textures: ProceduralTextureSet,
+  trimColor = 0x8f2822,
+): THREE.Group {
+  const house = new THREE.Group();
+  house.position.set(x, 0, z);
+  house.rotation.y = rotY;
+
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: textures.stoneAlbedo,
+    roughness: 0.85,
+  });
+  const plasterMat = new THREE.MeshStandardMaterial({
+    color: 0xe3d8c3,
+    roughness: 0.88,
+  });
+  const timberMat = new THREE.MeshStandardMaterial({
+    map: textures.barkAlbedo,
+    roughness: 0.82,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: textures.roofTileAlbedo,
+    roughness: 0.7,
+    metalness: 0.12,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: trimColor,
+    roughness: 0.65,
+  });
+
+  // Raised stone plinth
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 4.2), stoneMat);
+  plinth.position.y = 0.225;
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  house.add(plinth);
+
+  // Main plaster wall body
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.5, 3.4), plasterMat);
+  walls.position.y = 1.7;
+  walls.castShadow = true;
+  walls.receiveShadow = true;
+  house.add(walls);
+
+  // Corner timber beams
+  [
+    [-2.2, -1.7],
+    [2.2, -1.7],
+    [-2.2, 1.7],
+    [2.2, 1.7],
+  ].forEach(([cx, cz]) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.22), timberMat);
+    col.position.set(cx, 1.75, cz);
+    col.castShadow = true;
+    house.add(col);
+  });
+
+  // Wooden door & warm window shutters
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.8, 0.12), timberMat);
+  door.position.set(0, 1.35, 1.72);
+  house.add(door);
+
+  [-1.25, 1.25].forEach((wx) => {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, 0.1), trimMat);
+    frame.position.set(wx, 1.85, 1.72);
+    house.add(frame);
+  });
+
+  // Tiered pitched Eastern roof
+  const eave = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 4.5), timberMat);
+  eave.position.y = 3.0;
+  eave.castShadow = true;
+  house.add(eave);
+
+  const lowerRoof = new THREE.Mesh(new THREE.ConeGeometry(3.85, 1.55, 4), roofMat);
+  lowerRoof.position.y = 3.82;
+  lowerRoof.rotation.y = Math.PI / 4;
+  lowerRoof.scale.set(1.12, 1, 0.88);
+  lowerRoof.castShadow = true;
+  lowerRoof.receiveShadow = true;
+  house.add(lowerRoof);
+
+  const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.15, 4), roofMat);
+  upperRoof.position.y = 4.65;
+  upperRoof.rotation.y = Math.PI / 4;
+  upperRoof.scale.set(1.15, 1, 0.86);
+  upperRoof.castShadow = true;
+  house.add(upperRoof);
+
+  const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), trimMat);
+  finial.position.y = 5.32;
+  house.add(finial);
+
+  return house;
+}
+
+/**
+ * Village Market Stall with wooden frame, cloth awning, and merchant goods.
+ */
+export function createMarketStall(
+  x: number,
+  z: number,
+  rotY: number,
+  textures: ProceduralTextureSet,
+  awningColor = 0xb8382c,
+): THREE.Group {
+  const stall = new THREE.Group();
+  stall.position.set(x, 0, z);
+  stall.rotation.y = rotY;
+
+  const timberMat = new THREE.MeshStandardMaterial({
+    map: textures.barkAlbedo,
+    roughness: 0.84,
+  });
+  const awningMat = new THREE.MeshStandardMaterial({
+    color: awningColor,
+    roughness: 0.86,
+    side: THREE.DoubleSide,
+  });
+  const stripeMat = new THREE.MeshStandardMaterial({
+    color: 0xf2e3c6,
+    roughness: 0.88,
+    side: THREE.DoubleSide,
+  });
+
+  // Counter table
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 1.15), timberMat);
+  counter.position.set(0, 0.425, 0);
+  counter.castShadow = true;
+  counter.receiveShadow = true;
+  stall.add(counter);
+
+  // Corner posts
+  [
+    [-1.12, -0.52],
+    [1.12, -0.52],
+    [-1.12, 0.52],
+    [1.12, 0.52],
+  ].forEach(([px, pz]) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.25, 6), timberMat);
+    post.position.set(px, 1.125, pz);
+    post.castShadow = true;
+    stall.add(post);
+  });
+
+  // Sloped cloth awning + accent band
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.08, 1.65), awningMat);
+  awning.position.set(0, 2.28, 0.05);
+  awning.rotation.x = 0.22;
+  awning.castShadow = true;
+  stall.add(awning);
+
+  const trimBand = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.1, 0.28), stripeMat);
+  trimBand.position.set(0, 2.15, 0.72);
+  trimBand.rotation.x = 0.22;
+  stall.add(trimBand);
+
+  // Merchant crates & ceramic jars on counter
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.45), timberMat);
+  crate.position.set(-0.62, 1.06, 0);
+  crate.castShadow = true;
+  stall.add(crate);
+
+  const jarMat = new THREE.MeshStandardMaterial({ color: 0x3b6c8c, roughness: 0.45 });
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.42, 8), jarMat);
+  jar.position.set(0.55, 1.06, 0.1);
+  jar.castShadow = true;
+  stall.add(jar);
+
+  return stall;
+}
+
+/**
+ * Fluttering Eastern Village Banner on cedar pole.
+ */
+export function createVillageBanner(
+  x: number,
+  z: number,
+  rotY: number,
+  colorHex: number,
+  textures: ProceduralTextureSet,
+): { group: THREE.Group; cloth: THREE.Mesh } {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = rotY;
+
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: textures.stoneAlbedo,
+    roughness: 0.85,
+  });
+  const timberMat = new THREE.MeshStandardMaterial({
+    map: textures.barkAlbedo,
+    roughness: 0.84,
+  });
+  const clothMat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    roughness: 0.84,
+    side: THREE.DoubleSide,
+  });
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.36, 8), stoneMat);
+  base.position.y = 0.18;
+  base.castShadow = true;
+  group.add(base);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 4.1, 7), timberMat);
+  pole.position.y = 2.05;
+  pole.castShadow = true;
+  group.add(pole);
+
+  const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.05, 6), timberMat);
+  crossbar.rotation.z = Math.PI / 2;
+  crossbar.position.set(0.45, 3.85, 0);
+  group.add(crossbar);
+
+  const clothGeo = new THREE.PlaneGeometry(0.86, 2.05, 2, 4);
+  clothGeo.translate(0.45, -1.02, 0);
+  const cloth = new THREE.Mesh(clothGeo, clothMat);
+  cloth.position.set(0, 3.84, 0.03);
+  cloth.castShadow = true;
+  group.add(cloth);
+
+  return { group, cloth };
+}
+
+/**
+ * Low Carved Stone Perimeter Wall Segment with Timber Cap.
+ */
+function createVillageWallSegment(
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  textures: ProceduralTextureSet,
+): THREE.Group {
+  const seg = new THREE.Group();
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const angle = Math.atan2(dx, dz);
+
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: textures.stoneAlbedo,
+    roughness: 0.86,
+  });
+  const timberMat = new THREE.MeshStandardMaterial({
+    map: textures.barkAlbedo,
+    roughness: 0.84,
+  });
+
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.05, len), stoneMat);
+  wall.position.set((x1 + x2) / 2, 0.525, (z1 + z2) / 2);
+  wall.rotation.y = angle;
+  wall.castShadow = true;
+  wall.receiveShadow = true;
+  seg.add(wall);
+
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, len + 0.1), timberMat);
+  cap.position.set((x1 + x2) / 2, 1.1, (z1 + z2) / 2);
+  cap.rotation.y = angle;
+  cap.castShadow = true;
+  seg.add(cap);
+
+  return seg;
+}
+
+/**
+ * Centerpiece Safe First Village Square: sunlit octagonal cobblestone plaza,
+ * perimeter stone walls & Eastern gates, houses, stalls, banners, Blacksmith Forge & NPC.
  */
 export function createVillageSquare(textures: ProceduralTextureSet): VillageBuildResult {
   const group = new THREE.Group();
   const torches: TorchRig[] = [];
+  const banners: THREE.Mesh[] = [];
   const colliders: Array<{ x: number; z: number; r: number }> = [];
 
   const cobbleMat = new THREE.MeshStandardMaterial({
@@ -942,16 +1283,16 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     bumpMap: textures.cobbleBump,
     bumpScale: 0.04,
     roughness: 0.78,
-    metalness: 0.08,
+    metalness: 0.06,
   });
 
   const stoneMat = new THREE.MeshStandardMaterial({
     map: textures.stoneAlbedo,
     roughness: 0.85,
-    metalness: 0.08,
+    metalness: 0.06,
   });
 
-  // Raised octagonal cobblestone plaza (Y=0.03 to avoid Z-fighting)
+  // Raised octagonal sunlit cobblestone plaza (Y=0.02 to avoid Z-fighting)
   const plaza = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 11.1, 0.08, 8), cobbleMat);
   plaza.position.y = 0.02;
   plaza.receiveShadow = true;
@@ -968,7 +1309,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   const safeAuraMat = new THREE.MeshBasicMaterial({
     color: 0xd97706,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.34,
     side: THREE.DoubleSide,
     depthWrite: false,
     polygonOffset: true,
@@ -985,7 +1326,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     new THREE.MeshBasicMaterial({
       color: 0x10b981,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.16,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -994,7 +1335,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   outerRimGlow.position.y = 0.062;
   group.add(outerRimGlow);
 
-  // 4 Perimeter Torches around Lantern Square
+  // 4 Perimeter Torches/Lantern Posts around Village Square
   const torchCoords = [
     [-6.6, -6.6],
     [6.6, -6.6],
@@ -1008,11 +1349,74 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     colliders.push({ x: tx, z: tz, r: 0.45 });
   });
 
-  // Northern Shrine Gate marking the exit to the Spirit Stone
+  // Northern Shrine Gate & West/East Wooden Gates leading out to Hunting Grounds
   const northGate = createShrineGate(0, -10.2, textures);
   group.add(northGate);
   colliders.push({ x: -2.4, z: -10.2, r: 0.55 });
   colliders.push({ x: 2.4, z: -10.2, r: 0.55 });
+
+  const westGate = createWoodenVillageGate(-10.6, 0, Math.PI / 2, textures);
+  group.add(westGate);
+  colliders.push({ x: -10.6, z: -2.0, r: 0.48 });
+  colliders.push({ x: -10.6, z: 2.0, r: 0.48 });
+
+  const eastGate = createWoodenVillageGate(10.6, 0, -Math.PI / 2, textures);
+  group.add(eastGate);
+  colliders.push({ x: 10.6, z: -2.0, r: 0.48 });
+  colliders.push({ x: 10.6, z: 2.0, r: 0.48 });
+
+  // Low Carved Stone Perimeter Walls framing corners of the Village Square
+  const wallPairs: Array<[number, number, number, number]> = [
+    [-10.4, -2.5, -9.8, -9.6],
+    [-9.8, -9.6, -2.9, -10.2],
+    [2.9, -10.2, 9.8, -9.6],
+    [9.8, -9.6, 10.4, -2.5],
+    [-10.4, 2.5, -9.8, 9.6],
+    [-9.8, 9.6, -3.5, 10.4],
+    [3.5, 10.4, 9.8, 9.6],
+    [9.8, 9.6, 10.4, 2.5],
+  ];
+  wallPairs.forEach(([x1, z1, x2, z2]) => {
+    group.add(createVillageWallSegment(x1, z1, x2, z2, textures));
+    // Add mid-segment collider so players walk cleanly through the gates
+    const mx = (x1 + x2) / 2;
+    const mz = (z1 + z2) / 2;
+    colliders.push({ x: mx, z: mz, r: 1.65 });
+  });
+
+  // Eastern Village Houses / Pavilions surrounding the Square
+  const houseSpecs = [
+    { x: -13.8, z: 8.6, ry: Math.PI * 0.25, trim: 0x992b24 },
+    { x: 13.8, z: 8.6, ry: -Math.PI * 0.25, trim: 0x265c78 },
+    { x: 13.9, z: -7.0, ry: -Math.PI * 0.65, trim: 0x992b24 },
+  ];
+  houseSpecs.forEach((h) => {
+    group.add(createEasternHouse(h.x, h.z, h.ry, textures, h.trim));
+    colliders.push({ x: h.x, z: h.z, r: 2.85 });
+  });
+
+  // Market Stalls inside/beside the Village Plaza
+  const stall1 = createMarketStall(6.8, 2.6, -Math.PI * 0.42, textures, 0xb8382c);
+  group.add(stall1);
+  colliders.push({ x: 6.8, z: 2.6, r: 1.35 });
+
+  const stall2 = createMarketStall(-2.2, 7.6, Math.PI * 0.95, textures, 0x2b5e8a);
+  group.add(stall2);
+  colliders.push({ x: -2.2, z: 7.6, r: 1.35 });
+
+  // Fluttering Village Banners flanking the North & East/West Gates
+  const bannerSpecs = [
+    { x: -3.5, z: -10.5, ry: 0.2, color: 0xb52424 },
+    { x: 3.5, z: -10.5, ry: Math.PI - 0.2, color: 0xb52424 },
+    { x: -11.0, z: -3.1, ry: 0.6, color: 0xc28a26 },
+    { x: 11.0, z: -3.1, ry: -0.6, color: 0xc28a26 },
+  ];
+  bannerSpecs.forEach((b) => {
+    const built = createVillageBanner(b.x, b.z, b.ry, b.color, textures);
+    group.add(built.group);
+    banners.push(built.cloth);
+    colliders.push({ x: b.x, z: b.z, r: 0.35 });
+  });
 
   // Blacksmith Forge Structure on the Western Side of the Plaza
   const forgeGroup = new THREE.Group();
@@ -1025,10 +1429,15 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     roughness: 0.85,
     metalness: 0.04,
   });
+  const roofTileMat = new THREE.MeshStandardMaterial({
+    map: textures.roofTileAlbedo,
+    roughness: 0.72,
+    metalness: 0.1,
+  });
   const ironMat = new THREE.MeshStandardMaterial({
-    color: 0x252a33,
+    color: 0x3b4454,
     metalness: 0.85,
-    roughness: 0.35,
+    roughness: 0.3,
   });
 
   // Forge Hearth & Chimney
@@ -1046,7 +1455,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   const emberMat = new THREE.MeshStandardMaterial({
     color: 0xff5a1f,
     emissive: 0xff3b00,
-    emissiveIntensity: 3.6,
+    emissiveIntensity: 3.2,
     roughness: 0.4,
   });
   const forgeEmbers = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, 0.65), emberMat);
@@ -1054,11 +1463,11 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   forgeEmbers.layers.enable(BLOOM_LAYER);
   forgeGroup.add(forgeEmbers);
 
-  const forgeLight = new THREE.PointLight(0xff6b24, 9.0, 14, 1.6);
+  const forgeLight = new THREE.PointLight(0xff6b24, 5.5, 13, 1.6);
   forgeLight.position.set(0, 1.65, 0.4);
   forgeGroup.add(forgeLight);
 
-  // Timber Canopy & Eastern Roof over Forge
+  // Timber Canopy & Eastern Tiled Roof over Forge
   [
     [-1.7, -1.2],
     [1.7, -1.2],
@@ -1071,13 +1480,13 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     forgeGroup.add(post);
   });
 
-  const roofLeft = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 3.4), timberMat);
+  const roofLeft = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 3.5), roofTileMat);
   roofLeft.position.set(-1.05, 3.35, 0.1);
   roofLeft.rotation.z = 0.32;
   roofLeft.castShadow = true;
   forgeGroup.add(roofLeft);
 
-  const roofRight = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 3.4), timberMat);
+  const roofRight = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 3.5), roofTileMat);
   roofRight.position.set(1.05, 3.35, 0.1);
   roofRight.rotation.z = -0.32;
   roofRight.castShadow = true;
@@ -1119,27 +1528,40 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
 
   colliders.push({ x: -5.8, z: 0.4, r: 2.35 });
 
-  // NPC Blacksmith Silhouette standing beside the Anvil
+  // NPC Blacksmith Master standing beside the Anvil
   const npcSilhouette = new THREE.Group();
   npcSilhouette.position.set(-4.1, 0.05, 1.65);
   npcSilhouette.rotation.y = Math.PI * 0.42;
 
-  const cloakMat = new THREE.MeshStandardMaterial({
-    color: 0x151821,
-    roughness: 0.92,
+  const tunicMat = new THREE.MeshStandardMaterial({
+    color: 0x2b3e58,
+    roughness: 0.86,
+    metalness: 0.06,
+  });
+  const leatherApronMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3622,
+    roughness: 0.88,
     metalness: 0.05,
   });
-  const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 1.45, 9), cloakMat);
-  npcBody.position.y = 0.725;
+  const strawHatMat = new THREE.MeshStandardMaterial({
+    color: 0x9c7b46,
+    roughness: 0.9,
+  });
+  const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.4, 1.42, 9), tunicMat);
+  npcBody.position.y = 0.71;
   npcBody.castShadow = true;
   npcSilhouette.add(npcBody);
 
-  const npcShoulders = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), cloakMat);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.95, 0.14), leatherApronMat);
+  apron.position.set(0, 0.68, 0.24);
+  npcSilhouette.add(apron);
+
+  const npcShoulders = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), tunicMat);
   npcShoulders.position.y = 1.38;
   npcShoulders.scale.set(1.2, 0.65, 0.9);
   npcSilhouette.add(npcShoulders);
 
-  const npcHat = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.28, 10), cloakMat);
+  const npcHat = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.28, 10), strawHatMat);
   npcHat.position.y = 1.72;
   npcHat.castShadow = true;
   npcSilhouette.add(npcHat);
@@ -1150,7 +1572,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     new THREE.MeshStandardMaterial({
       color: 0xffcc66,
       emissive: 0xff9922,
-      emissiveIntensity: 3.0,
+      emissiveIntensity: 2.6,
     }),
   );
   npcLantern.position.set(0.38, 1.05, 0.28);
@@ -1163,7 +1585,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
     new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xf59e0b,
-      emissiveIntensity: 3.2,
+      emissiveIntensity: 2.9,
     }),
   );
   forgeBeacon.position.set(0, 2.45, 0);
@@ -1176,6 +1598,7 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   return {
     group,
     torches,
+    banners,
     forgeLight,
     forgeEmbers,
     npcSilhouette,
@@ -1329,19 +1752,19 @@ export function createShadowWolfRig(textures: ProceduralTextureSet): EnemyRig {
   root.add(bodyPivot);
 
   const furMat = new THREE.MeshStandardMaterial({
-    color: 0x151821,
-    roughness: 0.85,
+    color: 0x2c3240,
+    roughness: 0.82,
     metalness: 0.14,
   });
   const ironArmorMat = new THREE.MeshStandardMaterial({
-    color: 0x262b36,
-    roughness: 0.36,
+    color: 0x5c677d,
+    roughness: 0.34,
     metalness: 0.82,
   });
   const boneMat = new THREE.MeshStandardMaterial({
-    color: 0x8e867a,
-    roughness: 0.65,
-    metalness: 0.12,
+    color: 0xc2b7a3,
+    roughness: 0.62,
+    metalness: 0.1,
   });
   const eyeMat = new THREE.MeshStandardMaterial({
     color: 0xff2a3a,
@@ -1516,23 +1939,23 @@ export function createCursedOniRig(textures: ProceduralTextureSet): EnemyRig {
   bodyPivot.add(torsoPivot);
 
   const smokedIronMat = new THREE.MeshStandardMaterial({
-    color: 0x1b1e28,
-    metalness: 0.85,
-    roughness: 0.38,
+    color: 0x2b3242,
+    metalness: 0.84,
+    roughness: 0.34,
   });
   const rustedBronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x3b2d2a,
+    color: 0x8c6838,
     metalness: 0.78,
-    roughness: 0.45,
+    roughness: 0.38,
   });
   const boneMat = new THREE.MeshStandardMaterial({
-    color: 0x7a736a,
+    color: 0x6f7c5c,
     roughness: 0.72,
-    metalness: 0.15,
+    metalness: 0.1,
   });
   const shroudMat = new THREE.MeshStandardMaterial({
-    color: 0x18131c,
-    roughness: 0.92,
+    color: 0x2c1b29,
+    roughness: 0.88,
     metalness: 0.06,
     side: THREE.DoubleSide,
   });
@@ -1807,24 +2230,25 @@ export function createWarlordBossRig(textures: ProceduralTextureSet): EnemyRig {
   bodyPivot.add(torsoPivot);
 
   const obsidianSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x141722,
-    metalness: 0.9,
-    roughness: 0.3,
-  });
-  const crimsonTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x6b1224,
-    metalness: 0.68,
-    roughness: 0.36,
-  });
-  const goldTrimMat = new THREE.MeshStandardMaterial({
-    color: 0xa1762c,
-    metalness: 0.85,
+    color: 0x222738,
+    metalness: 0.88,
     roughness: 0.28,
   });
+  const crimsonTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x9c1b30,
+    metalness: 0.45,
+    roughness: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xd9a53b,
+    metalness: 0.88,
+    roughness: 0.24,
+  });
   const boneMat = new THREE.MeshStandardMaterial({
-    color: 0x857d72,
-    roughness: 0.68,
-    metalness: 0.16,
+    color: 0xc2b7a3,
+    roughness: 0.62,
+    metalness: 0.12,
   });
   const crimsonCoreMat = new THREE.MeshStandardMaterial({
     color: 0xff2e55,

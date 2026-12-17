@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -174,7 +175,10 @@ export class ArpgEngine {
   private moonLight!: THREE.DirectionalLight;
 
   private playerRig!: WarriorRig;
+  private gltfHeroMixer: THREE.AnimationMixer | null = null;
+  private gltfHeroRoot: THREE.Group | null = null;
   private torches: TorchRig[] = [];
+  private banners: THREE.Mesh[] = [];
   private forgeLight!: THREE.PointLight;
   private forgeEmbers!: THREE.Mesh;
   private npcSilhouette!: THREE.Group;
@@ -342,7 +346,7 @@ export class ArpgEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.88;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setSize(width, height);
@@ -353,23 +357,22 @@ export class ArpgEngine {
     this.renderer.domElement.style.height = '100%';
     this.container.appendChild(this.renderer.domElement);
 
-    this.scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x060911);
-    this.scene.background = fogColor;
-    this.scene.fog = new THREE.FogExp2(0x060911, 0.025);
+    this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
 
-    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 160);
+    this.scene = new THREE.Scene();
+    this.scene.background = this.textures.skyGradient;
+    this.scene.fog = new THREE.FogExp2(0xcde2ed, 0.0115);
+
+    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 190);
     this.camera.position.copy(this.cameraPos);
     this.camera.lookAt(this.cameraLookAt);
 
-    // Studio environment reflections for metallic armor & blades
+    // Bright sky-balanced environment reflections for steel armor & Odachi blade
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.22;
+    this.scene.environmentIntensity = 0.48;
     pmrem.dispose();
-
-    this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
   }
 
   private applyQualityPixelRatio() {
@@ -382,8 +385,8 @@ export class ArpgEngine {
   }
 
   private buildWorld() {
-    // 1. Extended Ground Terrain
-    const groundGeo = new THREE.CircleGeometry(72, 48);
+    // 1. Extended Sunlit Grassland Terrain
+    const groundGeo = new THREE.CircleGeometry(95, 56);
     const groundMat = new THREE.MeshStandardMaterial({
       map: this.textures.groundAlbedo,
       roughness: 0.94,
@@ -394,26 +397,38 @@ export class ArpgEngine {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Northern dirt/stone road from Lantern Square (0,-10) to Spirit Stone (0,-24.5)
-    const pathGeo = new THREE.PlaneGeometry(4.2, 15);
-    const pathMat = new THREE.MeshStandardMaterial({
-      map: this.textures.cobbleAlbedo,
-      roughness: 0.88,
-      metalness: 0.05,
+    // Winding sun-baked dirt roads leading from the village gates to Metin Stones & North Boss
+    const dirtPathMat = new THREE.MeshStandardMaterial({
+      map: this.textures.dirtPathAlbedo,
+      roughness: 0.94,
+      metalness: 0.01,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    const northRoad = new THREE.Mesh(pathGeo, pathMat);
-    northRoad.rotation.x = -Math.PI / 2;
-    northRoad.position.set(0, 0.015, -16.5);
-    northRoad.receiveShadow = true;
-    this.scene.add(northRoad);
+    const addDirtSegment = (x: number, z: number, width: number, length: number, rotY = 0) => {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(width, length), dirtPathMat);
+      road.rotation.order = 'YXZ';
+      road.rotation.x = -Math.PI / 2;
+      road.rotation.z = rotY;
+      road.position.set(x, 0.018, z);
+      road.receiveShadow = true;
+      this.scene.add(road);
+    };
+    // North road toward Shadow Warlord plateau
+    addDirtSegment(0, -18.8, 3.8, 17.5, 0);
+    // North-West & North-East trails toward the two Metin Stones
+    addDirtSegment(-7.4, -15.4, 2.9, 14.8, 1.15);
+    addDirtSegment(7.4, -15.4, 2.9, 14.8, -1.15);
+    // West & East village gate trails into the hunting fields
+    addDirtSegment(-14.8, -0.8, 2.8, 9.5, Math.PI / 2 - 0.24);
+    addDirtSegment(14.8, 0.8, 2.8, 9.5, Math.PI / 2 + 0.24);
 
     // 2. Center Safe Village Square & Blacksmith Forge
     const village = createVillageSquare(this.textures);
     this.scene.add(village.group);
     this.torches.push(...village.torches);
+    this.banners.push(...village.banners);
     this.forgeLight = village.forgeLight;
     this.forgeEmbers = village.forgeEmbers;
     this.npcSilhouette = village.npcSilhouette;
@@ -536,7 +551,7 @@ export class ArpgEngine {
   }
 
   private buildOuterForestAndRocks() {
-    // 56 instanced outer trees forming a dense dark forest ring
+    // 56 instanced outer trees forming a lush sunlit pine forest ring
     const treeCount = 56;
     const trunkGeo = new THREE.CylinderGeometry(0.28, 0.45, 3.6, 6);
     trunkGeo.translate(0, 1.8, 0);
@@ -547,8 +562,8 @@ export class ArpgEngine {
     const canopyGeo = new THREE.ConeGeometry(2.1, 4.4, 7);
     canopyGeo.translate(0, 4.4, 0);
     const canopyMat = new THREE.MeshStandardMaterial({
-      color: 0x13241d,
-      roughness: 0.88,
+      color: 0xffffff,
+      roughness: 0.85,
     });
 
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
@@ -570,7 +585,7 @@ export class ArpgEngine {
       trunks.setMatrixAt(i, _dummyMatrix);
       canopies.setMatrixAt(i, _dummyMatrix);
 
-      _dummyColor.setHSL(0.42, 0.3, 0.14 + (i % 4) * 0.025);
+      _dummyColor.setHSL(0.35, 0.38, 0.24 + (i % 4) * 0.04);
       canopies.setColorAt(i, _dummyColor);
     }
     trunks.instanceMatrix.needsUpdate = true;
@@ -580,13 +595,13 @@ export class ArpgEngine {
     canopies.computeBoundingSphere();
     this.scene.add(trunks, canopies);
 
-    // 44 instanced obsidian perimeter boulders
+    // 44 instanced sunlit limestone perimeter boulders
     const rockCount = 44;
     const rockGeo = new THREE.DodecahedronGeometry(1.35, 0);
     const rockMat = new THREE.MeshStandardMaterial({
       map: this.textures.stoneAlbedo,
       roughness: 0.88,
-      metalness: 0.08,
+      metalness: 0.04,
     });
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
     rocks.receiveShadow = true;
@@ -603,7 +618,7 @@ export class ArpgEngine {
       _dummyScale.set(sx, sy, sx * 0.9);
       _dummyMatrix.compose(_dummyPos, _dummyQuat, _dummyScale);
       rocks.setMatrixAt(i, _dummyMatrix);
-      _dummyColor.setScalar(0.75 + (i % 3) * 0.12);
+      _dummyColor.setScalar(0.85 + (i % 3) * 0.09);
       rocks.setColorAt(i, _dummyColor);
     }
     rocks.instanceMatrix.needsUpdate = true;
@@ -721,31 +736,32 @@ export class ArpgEngine {
   }
 
   private setupLightingAndPostProcessing() {
-    // Cool moonlight sky/ground hemisphere fill (rich dark-fantasy contrast)
-    const hemi = new THREE.HemisphereLight(0x3a517a, 0x0f0c0a, 0.38);
+    // Bright crisp daylight sky + warm grass/earth ground bounce
+    const hemi = new THREE.HemisphereLight(0x8ec5fc, 0x5c7342, 0.95);
     this.scene.add(hemi);
 
-    // Cool directional moonlight casting crisp real-time shadows
-    this.moonLight = new THREE.DirectionalLight(0x7c97c9, 0.82);
-    this.moonLight.position.set(16, 26, 14);
+    // Warm golden-hour directional sunlight casting soft real-time shadows
+    this.moonLight = new THREE.DirectionalLight(0xfff1d6, 1.85);
+    this.moonLight.position.set(22, 30, 18);
     this.moonLight.castShadow = !this.isSoftwareGl;
     const shadowSize = this.getShadowMapSize();
     this.moonLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.moonLight.shadow.camera.near = 2;
-    this.moonLight.shadow.camera.far = 70;
-    const d = 22;
+    this.moonLight.shadow.camera.far = 80;
+    const d = 24;
     this.moonLight.shadow.camera.left = -d;
     this.moonLight.shadow.camera.right = d;
     this.moonLight.shadow.camera.top = d;
     this.moonLight.shadow.camera.bottom = -d;
+    this.moonLight.shadow.radius = 3;
     this.moonLight.shadow.bias = -0.0005;
     this.moonLight.shadow.normalBias = 0.02;
     this.scene.add(this.moonLight);
     this.scene.add(this.moonLight.target);
 
-    // Subtle warm rim light from village side
-    const rimLight = new THREE.DirectionalLight(0xff9f59, 0.2);
-    rimLight.position.set(-14, 10, 12);
+    // Cool sky fill / rim light for strong armor & enemy silhouette separation
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.38);
+    rimLight.position.set(-18, 14, -16);
     this.scene.add(rimLight);
 
     if (this.isSoftwareGl) {
@@ -755,7 +771,7 @@ export class ArpgEngine {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
 
-    // 1. Selective Bloom Composer (strict high threshold + soft strength)
+    // 1. Gentle Selective Bloom Composer (strict high threshold so ONLY +7/+8/+9 auras, Metin cores, and VFX bloom)
     this.bloomComposer = new EffectComposer(this.renderer);
     this.bloomComposer.renderToScreen = false;
     this.bloomComposer.addPass(new RenderPass(this.scene, this.camera));
@@ -764,7 +780,7 @@ export class ArpgEngine {
       this.quality === 'high'
         ? new THREE.Vector2(width, height)
         : new THREE.Vector2(Math.floor(width / 2), Math.floor(height / 2));
-    this.bloomPass = new UnrealBloomPass(bloomRes, 0.3, 0.4, 0.88);
+    this.bloomPass = new UnrealBloomPass(bloomRes, 0.22, 0.35, 0.9);
     this.bloomComposer.addPass(this.bloomPass);
 
     // 2. Final Composite Composer
@@ -904,6 +920,64 @@ export class ArpgEngine {
       swordGlowMat.emissiveIntensity = 1.25 + plusLevel * 0.08;
       swordAuraMesh.visible = false;
       swordAuraMat.opacity = 0;
+    }
+  }
+
+  /**
+   * Optional GLTF/GLB hero replacement hook: loads an external character model,
+   * normalizes height & grounding via Box3, wires AnimationMixer, and falls back
+   * cleanly to the procedural Bladewarden WarriorRig if unavailable.
+   */
+  public async loadHeroGltfModel(url = '/models/bladewarden.glb'): Promise<boolean> {
+    try {
+      const loader = new GLTFLoader();
+      const gltf = await loader.loadAsync(url);
+      if (this.disposed || !gltf?.scene) return false;
+
+      if (this.gltfHeroRoot) {
+        this.playerRig.root.remove(this.gltfHeroRoot);
+      }
+      this.gltfHeroMixer?.stopAllAction();
+      this.gltfHeroMixer = null;
+
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const targetHeight = 2.15;
+      const scale = size.y > 0.01 ? targetHeight / size.y : 1;
+      model.scale.setScalar(scale);
+
+      const scaledBox = new THREE.Box3().setFromObject(model);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      model.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+      model.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+        }
+      });
+
+      this.playerRig.bodyPivot.visible = false;
+      this.playerRig.leftLegPivot.visible = false;
+      this.playerRig.rightLegPivot.visible = false;
+      this.playerRig.root.add(model);
+      this.gltfHeroRoot = model;
+
+      if (gltf.animations && gltf.animations.length > 0) {
+        this.gltfHeroMixer = new THREE.AnimationMixer(model);
+        this.gltfHeroMixer.clipAction(gltf.animations[0]).play();
+      }
+      return true;
+    } catch {
+      // Seamless fallback: keep the procedural Bladewarden rig active
+      this.playerRig.bodyPivot.visible = true;
+      this.playerRig.leftLegPivot.visible = true;
+      this.playerRig.rightLegPivot.visible = true;
+      return false;
     }
   }
 
@@ -1395,7 +1469,7 @@ export class ArpgEngine {
 
   private updateGame(dt: number, elapsed: number) {
     if (!this.worldEntered) {
-      // Animate live moonlit world behind the Character Select overlay
+      // Animate live sunlit Eastern village behind the Character Select overlay
       this.updateSpiritStone(dt, elapsed);
       this.updateEnvironmentLights(elapsed);
       this.updateCamera(dt);
@@ -1457,6 +1531,9 @@ export class ArpgEngine {
   }
 
   private updatePlayerMovementAndCombat(dt: number, elapsed: number) {
+    if (this.gltfHeroMixer) {
+      this.gltfHeroMixer.update(dt);
+    }
     if (this.deadRespawnTimer > 0) return;
 
     const move = this.computeMoveVector();
@@ -2515,15 +2592,22 @@ export class ArpgEngine {
   private updateEnvironmentLights(elapsed: number) {
     for (const t of this.torches) {
       const flicker =
-        Math.sin(elapsed * 11 + t.phase) * 0.45 +
-        Math.sin(elapsed * 23 + t.phase * 1.7) * 0.25;
-      t.light.intensity = t.baseIntensity + flicker;
+        Math.sin(elapsed * 11 + t.phase) * 0.35 +
+        Math.sin(elapsed * 23 + t.phase * 1.7) * 0.2;
+      t.light.intensity = t.baseIntensity * 0.65 + flicker;
       t.flameOuter.scale.set(1 + flicker * 0.08, 1 + flicker * 0.14, 1 + flicker * 0.08);
       t.flameInner.scale.y = 1 + flicker * 0.18;
     }
 
-    const forgeFlicker = Math.sin(elapsed * 8.5) * 0.55 + Math.sin(elapsed * 17.3) * 0.3;
-    this.forgeLight.intensity = 5.8 + forgeFlicker;
+    const forgeFlicker = Math.sin(elapsed * 8.5) * 0.45 + Math.sin(elapsed * 17.3) * 0.25;
+    this.forgeLight.intensity = 4.2 + forgeFlicker * 0.6;
+
+    // Gentle breeze flutter on village banners
+    for (let i = 0; i < this.banners.length; i++) {
+      const cloth = this.banners[i];
+      cloth.rotation.x = 0.08 + Math.sin(elapsed * 2.6 + i * 1.3) * 0.09;
+      cloth.rotation.z = Math.cos(elapsed * 2.1 + i) * 0.04;
+    }
 
     // Subtle idle breathing on the Blacksmith NPC silhouette
     this.npcSilhouette.position.y = 0.05 + Math.sin(elapsed * 2.1) * 0.025;
@@ -2696,8 +2780,8 @@ export class ArpgEngine {
 
     this.camera.lookAt(this.cameraLookAt);
 
-    // Keep shadow frustum centered around player for crisp shadows everywhere
-    this.moonLight.position.set(this.playerPos.x + 15, 25, this.playerPos.z + 13);
+    // Keep directional sun shadow frustum centered around player for crisp shadows everywhere
+    this.moonLight.position.set(this.playerPos.x + 22, 30, this.playerPos.z + 18);
     this.moonLight.target.position.copy(this.playerPos);
   }
 
@@ -2822,6 +2906,7 @@ export class ArpgEngine {
     clearTimeout(this.frameId);
     this.unbindEvents();
 
+    this.gltfHeroMixer?.stopAllAction();
     this.audio.dispose();
     this.textures.dispose();
     this.envRenderTarget?.dispose();

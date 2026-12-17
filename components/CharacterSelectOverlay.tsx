@@ -32,7 +32,7 @@ export default function CharacterSelectOverlay({
   const [notesOpen, setNotesOpen] = useState(false);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-between p-3 sm:p-6 bg-gradient-to-b from-[#07090f]/82 via-[#07090f]/68 to-[#07090f]/90 overflow-y-auto">
+    <div className="fixed inset-0 z-40 flex flex-col justify-between p-3 sm:p-6 bg-gradient-to-b from-[#070b14]/68 via-[#0a1220]/48 to-[#07090f]/75 overflow-y-auto">
       {/* Top Bar: Title, Feedback & TR / EN Switcher */}
       <div className="flex items-center justify-between max-w-5xl w-full mx-auto gap-2">
         <div className="font-display text-sm sm:text-base font-semibold text-amber-300/90 tracking-wider">
