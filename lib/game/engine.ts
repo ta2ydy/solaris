@@ -16,6 +16,7 @@ import {
   createStonePillar,
   createTorch,
   createVillageSquare,
+  createWarlordBossRig,
   createWarriorRig,
   EnemyRig,
   LootDropRig,
@@ -35,6 +36,7 @@ import {
 } from './gameData';
 import { createProceduralTextures, ProceduralTextureSet } from './textures';
 import {
+  BossOverheadHud,
   CombatBonuses,
   FloatingDamageEvent,
   GameBannerEvent,
@@ -81,8 +83,8 @@ interface SlashArcVfx {
 
 interface EnemyEntity {
   id: string;
-  kind: 'wolf' | 'oni';
-  nameKey: 'shadowWolfName' | 'cursedOniName';
+  kind: 'wolf' | 'oni' | 'boss';
+  nameKey: 'shadowWolfName' | 'cursedOniName' | 'shadowWarlordName';
   rig: EnemyRig;
   homePos: THREE.Vector3;
   patrolTarget: THREE.Vector3;
@@ -105,6 +107,23 @@ interface EnemyEntity {
   xpReward: number;
   radius: number;
   isWaveSpawn?: boolean;
+  aoeCooldown?: number;
+  telegraphTimer?: number;
+  telegraphPos?: THREE.Vector3;
+}
+
+interface MetinStoneEntity {
+  id: string;
+  pos: THREE.Vector3;
+  rig: SpiritStoneRig;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+  respawnTimer: number;
+  shakeTimer: number;
+  wave70Spawned: boolean;
+  wave35Spawned: boolean;
+  periodicWaveTimer: number;
 }
 
 interface LootDropEntity {
@@ -159,7 +178,9 @@ export class ArpgEngine {
   private forgeLight!: THREE.PointLight;
   private forgeEmbers!: THREE.Mesh;
   private npcSilhouette!: THREE.Group;
-  private spiritStone!: SpiritStoneRig;
+  private metinStones: MetinStoneEntity[] = [];
+  private bossTelegraphGroup!: THREE.Group;
+  private bossTelegraphFill!: THREE.Mesh;
   private colliders: Array<{ x: number; z: number; r: number }> = [];
   private enemies: EnemyEntity[] = [];
 
@@ -174,16 +195,6 @@ export class ArpgEngine {
   private worldEntered = false;
   private modalOpen = false;
   private blacksmithPos = new THREE.Vector3(-4.1, 0, 1.65);
-
-  // Spirit Stone state
-  private stonePos = new THREE.Vector3(0, 0, -24.5);
-  private stoneHp = 650;
-  private stoneMaxHp = 650;
-  private stoneDead = false;
-  private stoneRespawnTimer = 0;
-  private stoneShakeTimer = 0;
-  private wave70Spawned = false;
-  private wave35Spawned = false;
   private waveSpawnSeq = 1;
 
   // Player state
@@ -264,10 +275,29 @@ export class ArpgEngine {
     container: HTMLElement,
     callbacks: EngineCallbacks,
     initialQuality: GraphicsQuality = 'high',
+    initialProgress?: {
+      level: number;
+      xp: number;
+      maxXp: number;
+      stonesDestroyed: number;
+      enemiesDefeated: number;
+    },
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.quality = initialQuality;
+    if (initialProgress) {
+      this.level = Math.max(1, initialProgress.level);
+      this.xp = Math.max(0, initialProgress.xp);
+      this.maxXp = Math.max(50, initialProgress.maxXp);
+      this.stonesDestroyed = Math.max(0, initialProgress.stonesDestroyed);
+      this.enemiesDefeated = Math.max(0, initialProgress.enemiesDefeated);
+      this.baseMaxHp = 240 + (this.level - 1) * 35;
+      this.maxHp = this.baseMaxHp;
+      this.hp = this.maxHp;
+      this.maxMp = 120 + (this.level - 1) * 15;
+      this.mp = this.maxMp;
+    }
     this.audio = new ProceduralAudioEngine();
     this.isMobileDevice =
       typeof window !== 'undefined' &&
@@ -440,10 +470,60 @@ export class ArpgEngine {
     // 5. InstancedMesh Outer Forest & Perimeter Boulders (Natural Horizon Boundary)
     this.buildOuterForestAndRocks();
 
-    // 6. Destructible Spirit / Metin Stone in the North Clearing
-    this.spiritStone = createSpiritStoneRig(this.stonePos.x, this.stonePos.z, this.textures);
-    this.scene.add(this.spiritStone.root);
-    this.colliders.push({ x: this.stonePos.x, z: this.stonePos.z, r: 1.75 });
+    // 6. Dual Destructible Metin Stones in North-West & North-East Clearings
+    const stoneLocations = [
+      { id: 'metin_west', x: -14.8, z: -18.2 },
+      { id: 'metin_east', x: 14.8, z: -18.2 },
+    ];
+    stoneLocations.forEach((loc) => {
+      const rig = createSpiritStoneRig(loc.x, loc.z, this.textures);
+      this.scene.add(rig.root);
+      this.colliders.push({ x: loc.x, z: loc.z, r: 1.75 });
+      this.metinStones.push({
+        id: loc.id,
+        pos: new THREE.Vector3(loc.x, 0, loc.z),
+        rig,
+        hp: 650,
+        maxHp: 650,
+        dead: false,
+        respawnTimer: 0,
+        shakeTimer: 0,
+        wave70Spawned: false,
+        wave35Spawned: false,
+        periodicWaveTimer: 8.5,
+      });
+    });
+
+    // Boss Telegraphed Ground AoE Warning Ring
+    this.bossTelegraphGroup = new THREE.Group();
+    this.bossTelegraphGroup.visible = false;
+    const outerWarn = new THREE.Mesh(
+      new THREE.RingGeometry(4.32, 4.65, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    outerWarn.rotation.x = -Math.PI / 2;
+    this.bossTelegraphGroup.add(outerWarn);
+
+    this.bossTelegraphFill = new THREE.Mesh(
+      new THREE.CircleGeometry(4.5, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0xe11d48,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    this.bossTelegraphFill.rotation.x = -Math.PI / 2;
+    this.bossTelegraphFill.scale.setScalar(0.1);
+    this.bossTelegraphGroup.add(this.bossTelegraphFill);
+    this.scene.add(this.bossTelegraphGroup);
 
     // 7. Armored Hero Warrior
     this.playerRig = createWarriorRig(this.textures);
@@ -451,7 +531,7 @@ export class ArpgEngine {
     this.playerRig.root.rotation.y = this.playerYaw;
     this.scene.add(this.playerRig.root);
 
-    // 8. Spawn 7 Patrolling Outskirts Monsters
+    // 8. Spawn Mob Packs & Far-North Shadow Warlord Mini-Boss
     this.spawnEnemies();
   }
 
@@ -534,7 +614,7 @@ export class ArpgEngine {
 
   private createEnemyEntity(
     id: string,
-    kind: 'wolf' | 'oni',
+    kind: 'wolf' | 'oni' | 'boss',
     x: number,
     z: number,
     isWaveSpawn = false,
@@ -542,56 +622,64 @@ export class ArpgEngine {
     const rig =
       kind === 'wolf'
         ? createShadowWolfRig(this.textures)
-        : createCursedOniRig(this.textures);
+        : kind === 'boss'
+          ? createWarlordBossRig(this.textures)
+          : createCursedOniRig(this.textures);
     rig.root.position.set(x, 0, z);
     this.scene.add(rig.root);
 
+    const isBoss = kind === 'boss';
     const isOni = kind === 'oni';
     return {
       id,
       kind,
-      nameKey: isOni ? 'cursedOniName' : 'shadowWolfName',
+      nameKey: isBoss ? 'shadowWarlordName' : isOni ? 'cursedOniName' : 'shadowWolfName',
       rig,
       homePos: new THREE.Vector3(x, 0, z),
       patrolTarget: new THREE.Vector3(x, 0, z),
       patrolWait: isWaveSpawn ? 0.1 : Math.random() * 2,
       vel: new THREE.Vector3(),
       knockbackVel: new THREE.Vector3(),
-      hp: isOni ? 190 : 115,
-      maxHp: isOni ? 190 : 115,
-      speed: isOni ? 3.55 : 4.65,
-      aggroRange: isWaveSpawn ? 18.0 : 10.5,
-      attackRange: isOni ? 2.25 : 1.85,
-      attackDamage: isOni ? 22 : 13,
-      attackCooldown: isOni ? 1.55 : 1.2,
+      hp: isBoss ? 1150 : isOni ? 190 : 115,
+      maxHp: isBoss ? 1150 : isOni ? 190 : 115,
+      speed: isBoss ? 3.7 : isOni ? 3.55 : 4.65,
+      aggroRange: isBoss ? 12.5 : isWaveSpawn ? 18.0 : 10.5,
+      attackRange: isBoss ? 2.85 : isOni ? 2.25 : 1.85,
+      attackDamage: isBoss ? 30 : isOni ? 22 : 13,
+      attackCooldown: isBoss ? 1.65 : isOni ? 1.55 : 1.2,
       attackTimer: 0,
       windupTimer: 0,
       isWindingUp: false,
       hitFlashTimer: 0,
       dead: false,
       respawnTimer: 0,
-      xpReward: isOni ? 70 : 42,
-      radius: isOni ? 0.8 : 0.65,
+      xpReward: isBoss ? 340 : isOni ? 70 : 42,
+      radius: isBoss ? 1.15 : isOni ? 0.8 : 0.65,
       isWaveSpawn,
+      aoeCooldown: isBoss ? 4.2 : undefined,
+      telegraphTimer: 0,
+      telegraphPos: isBoss ? new THREE.Vector3(x, 0, z) : undefined,
     };
   }
 
   private spawnEnemies() {
-    // Metin2-style cohesive mob packs patrolling hunting grounds + Metin sentinels
-    const defs: Array<{ id: string; kind: 'wolf' | 'oni'; x: number; z: number }> = [
+    // Metin2-style cohesive mob packs patrolling hunting grounds + Far-North Shadow Warlord Boss
+    const defs: Array<{ id: string; kind: 'wolf' | 'oni' | 'boss'; x: number; z: number }> = [
       // West Wolf Pack
-      { id: 'wolf_1', kind: 'wolf', x: -14.5, z: -15.0 },
-      { id: 'wolf_2', kind: 'wolf', x: -16.4, z: -16.8 },
-      { id: 'wolf_3', kind: 'wolf', x: -12.6, z: -17.2 },
+      { id: 'wolf_1', kind: 'wolf', x: -13.5, z: -14.2 },
+      { id: 'wolf_2', kind: 'wolf', x: -16.8, z: -15.4 },
+      { id: 'wolf_3', kind: 'wolf', x: -12.4, z: -21.2 },
       // East Wolf Pack
-      { id: 'wolf_4', kind: 'wolf', x: 14.0, z: -14.6 },
-      { id: 'wolf_5', kind: 'wolf', x: 16.0, z: -16.5 },
+      { id: 'wolf_4', kind: 'wolf', x: 13.5, z: -14.2 },
+      { id: 'wolf_5', kind: 'wolf', x: 16.8, z: -15.4 },
       // South-West Patrol
       { id: 'wolf_6', kind: 'wolf', x: -17.5, z: -1.5 },
-      // Metin Guards & East Patrol (Black Orc Sentinels)
-      { id: 'oni_1', kind: 'oni', x: -7.2, z: -22.2 },
-      { id: 'oni_2', kind: 'oni', x: 7.2, z: -22.2 },
+      // Sentinels & East Patrol (Black Orc Sentinels)
+      { id: 'oni_1', kind: 'oni', x: -6.8, z: -18.5 },
+      { id: 'oni_2', kind: 'oni', x: 6.8, z: -18.5 },
       { id: 'oni_3', kind: 'oni', x: 15.0, z: 10.5 },
+      // Far-North Mini-Boss (Shadow Warlord)
+      { id: 'boss_warlord', kind: 'boss', x: 0, z: -27.5 },
     ];
 
     defs.forEach((d) => {
@@ -599,16 +687,16 @@ export class ArpgEngine {
     });
   }
 
-  private spawnMetinDefenderWave(count: number) {
+  private spawnMetinDefenderWave(stone: MetinStoneEntity, count: number) {
     const liveCount = this.enemies.filter((e) => !e.dead).length;
-    const budget = Math.max(0, Math.min(count, 13 - liveCount));
+    const budget = Math.max(0, Math.min(count, 14 - liveCount));
     if (budget <= 0) return;
 
     for (let i = 0; i < budget; i++) {
       const angle = (i / budget) * Math.PI * 2 + Math.random() * 0.6;
-      const dist = 3.2 + Math.random() * 1.4;
-      const sx = this.stonePos.x + Math.cos(angle) * dist;
-      const sz = this.stonePos.z + Math.sin(angle) * dist;
+      const dist = 3.1 + Math.random() * 1.4;
+      const sx = stone.pos.x + Math.cos(angle) * dist;
+      const sz = stone.pos.z + Math.sin(angle) * dist;
       const kind: 'wolf' | 'oni' = i === 0 && budget >= 3 ? 'oni' : 'wolf';
       const entity = this.createEnemyEntity(
         `metin_wave_${this.waveSpawnSeq++}`,
@@ -628,7 +716,7 @@ export class ArpgEngine {
       );
     }
 
-    this.spawnGroundRing(this.stonePos, 0x38bdf8, 5.8, 0.58);
+    this.spawnGroundRing(stone.pos, 0x38bdf8, 5.8, 0.58);
     this.emitBanner('metinWaveBanner', 'cyan');
   }
 
@@ -676,7 +764,7 @@ export class ArpgEngine {
       this.quality === 'high'
         ? new THREE.Vector2(width, height)
         : new THREE.Vector2(Math.floor(width / 2), Math.floor(height / 2));
-    this.bloomPass = new UnrealBloomPass(bloomRes, 0.34, 0.4, 0.88);
+    this.bloomPass = new UnrealBloomPass(bloomRes, 0.3, 0.4, 0.88);
     this.bloomComposer.addPass(this.bloomPass);
 
     // 2. Final Composite Composer
@@ -817,6 +905,56 @@ export class ArpgEngine {
       swordAuraMesh.visible = false;
       swordAuraMat.opacity = 0;
     }
+  }
+
+  public resetProgress() {
+    this.level = 1;
+    this.xp = 0;
+    this.maxXp = 150;
+    this.stonesDestroyed = 0;
+    this.enemiesDefeated = 0;
+    this.baseMaxHp = 240;
+    this.maxHp = 240 + this.combatBonuses.maxHp;
+    this.hp = this.maxHp;
+    this.maxMp = 120;
+    this.mp = this.maxMp;
+    this.deadRespawnTimer = 0;
+    this.playerPos.set(0, 0, 3.2);
+    this.playerYaw = Math.PI;
+    this.playerRig.root.position.copy(this.playerPos);
+    this.playerRig.root.rotation.y = this.playerYaw;
+    this.activeTarget = null;
+    this.bossTelegraphGroup.visible = false;
+
+    // Reset Metin stones & Boss/Enemies
+    for (const stone of this.metinStones) {
+      stone.dead = false;
+      stone.hp = stone.maxHp;
+      stone.wave70Spawned = false;
+      stone.wave35Spawned = false;
+      stone.periodicWaveTimer = 8.5;
+      stone.rig.coreGroup.visible = true;
+      stone.rig.skyBeam.visible = true;
+      stone.rig.skyBeamOuter.visible = true;
+      stone.rig.orbitShards.forEach((s) => (s.visible = true));
+    }
+
+    for (let idx = this.enemies.length - 1; idx >= 0; idx--) {
+      const e = this.enemies[idx];
+      if (e.isWaveSpawn) {
+        this.scene.remove(e.rig.root);
+        this.enemies.splice(idx, 1);
+      } else {
+        e.dead = false;
+        e.hp = e.maxHp;
+        e.isWindingUp = false;
+        e.telegraphTimer = 0;
+        e.aoeCooldown = e.kind === 'boss' ? 4.2 : undefined;
+        e.rig.root.position.copy(e.homePos);
+        e.rig.root.visible = true;
+      }
+    }
+    this.syncHudImmediate();
   }
 
   public playForgeEffect(success: boolean) {
@@ -1145,11 +1283,13 @@ export class ArpgEngine {
       }
     }
 
-    if (!this.stoneDead) {
-      const dx = this.stonePos.x - this.playerPos.x;
-      const dz = this.stonePos.z - this.playerPos.z;
+    for (const stone of this.metinStones) {
+      if (stone.dead) continue;
+      const dx = stone.pos.x - this.playerPos.x;
+      const dz = stone.pos.z - this.playerPos.z;
       const dSq = dx * dx + dz * dz;
-      if (dSq < bestDistSq + 2.5) {
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
         targetX = dx;
         targetZ = dz;
         found = true;
@@ -1551,10 +1691,11 @@ export class ArpgEngine {
       }
     }
 
-    // Check Spirit Stone hit
-    if (!this.stoneDead) {
-      const dx = this.stonePos.x - this.playerPos.x;
-      const dz = this.stonePos.z - this.playerPos.z;
+    // Check Metin Stones hit
+    for (const stone of this.metinStones) {
+      if (stone.dead) continue;
+      const dx = stone.pos.x - this.playerPos.x;
+      const dz = stone.pos.z - this.playerPos.z;
       const dist = Math.hypot(dx, dz);
       if (dist <= reach + 1.85) {
         const invDist = dist > 0.001 ? 1 / dist : 1;
@@ -1562,7 +1703,7 @@ export class ArpgEngine {
         if (dot >= minCos || dist < 2.3) {
           const isCrit = Math.random() < critChance;
           const dmg = Math.round(scaledBase * (0.92 + Math.random() * 0.2) * (isCrit ? 1.75 : 1));
-          this.damageSpiritStone(dmg, isCrit, 'physical');
+          this.damageSpiritStone(stone, dmg, isCrit, 'physical');
           landedAny = true;
         }
       }
@@ -1596,12 +1737,13 @@ export class ArpgEngine {
       }
     }
 
-    if (!this.stoneDead) {
-      const dist = Math.hypot(this.stonePos.x - center.x, this.stonePos.z - center.z);
+    for (const stone of this.metinStones) {
+      if (stone.dead) continue;
+      const dist = Math.hypot(stone.pos.x - center.x, stone.pos.z - center.z);
       if (dist <= radius + 1.85) {
         const isCrit = Math.random() < critChance;
         const dmg = Math.round(effectiveBase * (0.9 + Math.random() * 0.22) * (isCrit ? 1.65 : 1));
-        this.damageSpiritStone(dmg, isCrit, kind);
+        this.damageSpiritStone(stone, dmg, isCrit, kind);
       }
     }
   }
@@ -1617,27 +1759,28 @@ export class ArpgEngine {
   ) {
     enemy.hp = Math.max(0, enemy.hp - amount);
     enemy.hitFlashTimer = 0.14;
-    enemy.knockbackVel.set(dirX * knockback, 0, dirZ * knockback);
+    const kbScale = enemy.kind === 'boss' ? 0.25 : 1;
+    enemy.knockbackVel.set(dirX * knockback * kbScale, 0, dirZ * knockback * kbScale);
 
     this.activeTarget = {
       id: enemy.id,
       nameKey: enemy.nameKey,
       hp: enemy.hp,
       maxHp: enemy.maxHp,
-      isBoss: false,
+      isBoss: enemy.kind === 'boss',
     };
     this.targetDecayTimer = 5.0;
 
     this.audio.playHit(isCrit, false);
     this.emitDamageNumber(
-      _vec3A.copy(enemy.rig.root.position).setY(1.65),
+      _vec3A.copy(enemy.rig.root.position).setY(enemy.kind === 'boss' ? 2.4 : 1.65),
       amount,
       isCrit,
       kind,
     );
 
     this.spawnBurstParticles(
-      _vec3A.copy(enemy.rig.root.position).setY(1.0),
+      _vec3A.copy(enemy.rig.root.position).setY(enemy.kind === 'boss' ? 1.5 : 1.0),
       kind === 'spirit' ? 0x38bdf8 : isCrit ? 0xfbbf24 : 0xff6b3d,
       isCrit ? 14 : 9,
       6.5,
@@ -1646,82 +1789,94 @@ export class ArpgEngine {
 
     if (enemy.hp <= 0) {
       enemy.dead = true;
-      enemy.respawnTimer = 9.5;
+      enemy.respawnTimer = enemy.kind === 'boss' ? 22.0 : 9.5;
+      enemy.telegraphTimer = 0;
+      if (enemy.kind === 'boss') {
+        this.bossTelegraphGroup.visible = false;
+        this.emitBanner('bossDefeatedBanner', 'gold');
+        this.audio.playChime(true);
+        this.cameraShake = 0.45;
+      }
       enemy.rig.root.visible = false;
       this.enemiesDefeated += 1;
       this.grantXp(enemy.xpReward);
       this.spawnMonsterLoot(enemy.kind, enemy.rig.root.position);
       this.spawnBurstParticles(
-        _vec3A.copy(enemy.rig.root.position).setY(0.9),
-        0xbe123c,
-        16,
-        5.5,
-        0.55,
+        _vec3A.copy(enemy.rig.root.position).setY(1.1),
+        enemy.kind === 'boss' ? 0xfbbf24 : 0xbe123c,
+        enemy.kind === 'boss' ? 28 : 16,
+        enemy.kind === 'boss' ? 8.5 : 5.5,
+        0.6,
       );
     }
   }
 
-  private damageSpiritStone(amount: number, isCrit: boolean, kind: 'physical' | 'spirit') {
-    this.stoneHp = Math.max(0, this.stoneHp - amount);
-    this.stoneShakeTimer = 0.18;
+  private damageSpiritStone(
+    stone: MetinStoneEntity,
+    amount: number,
+    isCrit: boolean,
+    kind: 'physical' | 'spirit',
+  ) {
+    stone.hp = Math.max(0, stone.hp - amount);
+    stone.shakeTimer = 0.18;
 
     this.activeTarget = {
-      id: 'spirit_stone',
+      id: stone.id,
       nameKey: 'spiritStoneName',
-      hp: this.stoneHp,
-      maxHp: this.stoneMaxHp,
+      hp: stone.hp,
+      maxHp: stone.maxHp,
       isBoss: true,
     };
     this.targetDecayTimer = 6.0;
 
     this.audio.playHit(isCrit, true);
     this.emitDamageNumber(
-      _vec3A.copy(this.stonePos).setY(3.1),
+      _vec3A.copy(stone.pos).setY(3.1),
       amount,
       isCrit,
       kind,
     );
 
     this.spawnBurstParticles(
-      _vec3A.copy(this.stonePos).setY(1.6),
+      _vec3A.copy(stone.pos).setY(1.6),
       isCrit ? 0xfbbf24 : 0x38bdf8,
       isCrit ? 15 : 10,
       7.2,
       0.42,
     );
 
-    const hpRatio = this.stoneHp / this.stoneMaxHp;
-    if (this.stoneHp > 0 && !this.wave70Spawned && hpRatio <= 0.72) {
-      this.wave70Spawned = true;
-      this.spawnMetinDefenderWave(2);
+    const hpRatio = stone.hp / stone.maxHp;
+    if (stone.hp > 0 && !stone.wave70Spawned && hpRatio <= 0.72) {
+      stone.wave70Spawned = true;
+      this.spawnMetinDefenderWave(stone, 2);
     }
-    if (this.stoneHp > 0 && !this.wave35Spawned && hpRatio <= 0.36) {
-      this.wave35Spawned = true;
-      this.spawnMetinDefenderWave(3);
+    if (stone.hp > 0 && !stone.wave35Spawned && hpRatio <= 0.36) {
+      stone.wave35Spawned = true;
+      this.spawnMetinDefenderWave(stone, 3);
     }
 
-    if (this.stoneHp <= 0) {
-      this.stoneDead = true;
-      this.stoneRespawnTimer = 14.0;
-      this.spiritStone.coreGroup.visible = false;
-      this.spiritStone.skyBeam.visible = false;
-      this.spiritStone.skyBeamOuter.visible = false;
-      this.spiritStone.orbitShards.forEach((s) => (s.visible = false));
-      this.spiritStone.light.intensity = 1.5;
+    if (stone.hp <= 0) {
+      stone.dead = true;
+      stone.respawnTimer = 14.0;
+      stone.rig.coreGroup.visible = false;
+      stone.rig.skyBeam.visible = false;
+      stone.rig.skyBeamOuter.visible = false;
+      stone.rig.orbitShards.forEach((s) => (s.visible = false));
+      stone.rig.light.intensity = 1.5;
 
       this.stonesDestroyed += 1;
       this.cameraShake = 0.45;
-      this.audio.playChime(false);
+      this.audio.playMetinShatter();
       this.emitBanner('stoneShatteredBanner', 'cyan');
-      this.spawnGroundRing(this.stonePos, 0x38bdf8, 6.8, 0.7);
+      this.spawnGroundRing(stone.pos, 0x38bdf8, 6.8, 0.7);
       this.spawnBurstParticles(
-        _vec3A.copy(this.stonePos).setY(1.8),
+        _vec3A.copy(stone.pos).setY(1.8),
         0x38bdf8,
         36,
         11.0,
         0.85,
       );
-      this.spawnMonsterLoot('stone', this.stonePos);
+      this.spawnMonsterLoot('stone', stone.pos);
       this.grantXp(185);
     }
   }
@@ -1777,6 +1932,10 @@ export class ArpgEngine {
           enemy.rig.root.position.copy(enemy.homePos);
           enemy.rig.root.visible = true;
           enemy.knockbackVel.set(0, 0, 0);
+          enemy.telegraphTimer = 0;
+          if (enemy.kind === 'boss') {
+            enemy.aoeCooldown = 4.2;
+          }
         }
         continue;
       }
@@ -1800,6 +1959,9 @@ export class ArpgEngine {
       }
 
       enemy.attackTimer = Math.max(0, enemy.attackTimer - dt);
+      if (enemy.aoeCooldown !== undefined && enemy.aoeCooldown > 0) {
+        enemy.aoeCooldown = Math.max(0, enemy.aoeCooldown - dt);
+      }
 
       const pos = enemy.rig.root.position;
       const distToPlayer = Math.hypot(
@@ -1810,7 +1972,63 @@ export class ArpgEngine {
 
       let moving = false;
 
-      if (enemy.isWindingUp) {
+      if (enemy.kind === 'boss' && enemy.telegraphTimer && enemy.telegraphTimer > 0) {
+        enemy.telegraphTimer -= dt;
+        const progress = THREE.MathUtils.clamp(1 - enemy.telegraphTimer / 1.25, 0.08, 1);
+        this.bossTelegraphFill.scale.setScalar(progress);
+
+        if (enemy.telegraphPos) {
+          const angleToSlam = Math.atan2(
+            enemy.telegraphPos.x - pos.x,
+            enemy.telegraphPos.z - pos.z,
+          );
+          enemy.rig.root.rotation.y = this.lerpAngle(enemy.rig.root.rotation.y, angleToSlam, dt * 12);
+        }
+
+        if (enemy.rig.weaponPivot) {
+          enemy.rig.weaponPivot.rotation.x = -2.2;
+        }
+        if (enemy.rig.leftArmPivot) {
+          enemy.rig.leftArmPivot.rotation.x = -1.6;
+        }
+        if (enemy.rig.torsoPivot) {
+          enemy.rig.torsoPivot.rotation.x = -0.18;
+        }
+
+        if (enemy.telegraphTimer <= 0) {
+          enemy.telegraphTimer = 0;
+          this.bossTelegraphGroup.visible = false;
+          this.audio.playBossSlam();
+          this.cameraShake = Math.max(this.cameraShake, 0.42);
+
+          const slamPos = enemy.telegraphPos ?? pos;
+          this.spawnGroundRing(slamPos, 0xf43f5e, 4.7, 0.55);
+          this.spawnBurstParticles(
+            _vec3A.copy(slamPos).setY(0.8),
+            0xf43f5e,
+            26,
+            9.5,
+            0.6,
+          );
+
+          if (enemy.rig.weaponPivot) {
+            enemy.rig.weaponPivot.rotation.x = 0.72;
+          }
+          if (enemy.rig.torsoPivot) {
+            enemy.rig.torsoPivot.rotation.x = 0.42;
+          }
+
+          if (!playerInSafeZone && this.deadRespawnTimer <= 0) {
+            const distToSlam = Math.hypot(
+              this.playerPos.x - slamPos.x,
+              this.playerPos.z - slamPos.z,
+            );
+            if (distToSlam <= 4.65) {
+              this.applyDamageToPlayer(44);
+            }
+          }
+        }
+      } else if (enemy.isWindingUp) {
         enemy.windupTimer -= dt;
         const angleToPlayer = Math.atan2(
           this.playerPos.x - pos.x,
@@ -1855,7 +2073,32 @@ export class ArpgEngine {
         const targetYaw = Math.atan2(dx, dz);
         enemy.rig.root.rotation.y = this.lerpAngle(enemy.rig.root.rotation.y, targetYaw, dt * 10);
 
-        if (distToPlayer <= enemy.attackRange) {
+        if (
+          enemy.kind === 'boss' &&
+          distToPlayer <= 6.2 &&
+          (enemy.aoeCooldown ?? 0) <= 0
+        ) {
+          enemy.telegraphTimer = 1.25;
+          enemy.aoeCooldown = 6.5;
+          if (!enemy.telegraphPos) {
+            enemy.telegraphPos = new THREE.Vector3();
+          }
+          enemy.telegraphPos.set(
+            THREE.MathUtils.lerp(pos.x, this.playerPos.x, 0.75),
+            0,
+            THREE.MathUtils.lerp(pos.z, this.playerPos.z, 0.75),
+          );
+          const distSafe = Math.hypot(enemy.telegraphPos.x, enemy.telegraphPos.z);
+          if (distSafe < SAFE_ZONE_RADIUS + 2.2 && distSafe > 0.01) {
+            const push = (SAFE_ZONE_RADIUS + 2.2) / distSafe;
+            enemy.telegraphPos.x *= push;
+            enemy.telegraphPos.z *= push;
+          }
+          this.bossTelegraphGroup.position.set(enemy.telegraphPos.x, 0.09, enemy.telegraphPos.z);
+          this.bossTelegraphFill.scale.setScalar(0.08);
+          this.bossTelegraphGroup.visible = true;
+          this.audio.playBossTelegraph();
+        } else if (distToPlayer <= enemy.attackRange) {
           if (enemy.attackTimer <= 0) {
             enemy.isWindingUp = true;
             enemy.windupTimer = 0.34;
@@ -1910,7 +2153,7 @@ export class ArpgEngine {
       this.resolveWorldCollisions(pos, enemy.radius);
 
       // Procedural Limb / Torso / Tail Animation
-      if (!enemy.isWindingUp) {
+      if (!enemy.isWindingUp && !(enemy.telegraphTimer && enemy.telegraphTimer > 0)) {
         const phase = elapsed * (moving ? 11 : 2.5) + enemy.homePos.x;
         if (enemy.rig.weaponPivot) {
           enemy.rig.weaponPivot.rotation.x = THREE.MathUtils.damp(
@@ -1994,37 +2237,44 @@ export class ArpgEngine {
     }
   }
 
-  private spawnMonsterLoot(source: 'wolf' | 'oni' | 'stone', origin: THREE.Vector3) {
+  private spawnMonsterLoot(
+    source: 'wolf' | 'oni' | 'stone' | 'boss',
+    origin: THREE.Vector3,
+  ) {
     // 1. Yang coin drop(s)
-    const coinBundles = source === 'stone' ? 3 : 1;
+    const coinBundles = source === 'boss' ? 4 : source === 'stone' ? 3 : 1;
     for (let i = 0; i < coinBundles; i++) {
       const goldAmount =
-        source === 'stone'
-          ? 38 + Math.floor(Math.random() * 28)
-          : source === 'oni'
-            ? 30 + Math.floor(Math.random() * 28)
-            : 14 + Math.floor(Math.random() * 18);
+        source === 'boss'
+          ? 65 + Math.floor(Math.random() * 31)
+          : source === 'stone'
+            ? 38 + Math.floor(Math.random() * 28)
+            : source === 'oni'
+              ? 30 + Math.floor(Math.random() * 28)
+              : 14 + Math.floor(Math.random() * 18);
       this.spawnSingleLootDrop('gold', origin, { amount: goldAmount });
     }
 
     // 2. Upgrade Stone drops
-    const stoneChance = source === 'stone' ? 1.0 : source === 'oni' ? 0.65 : 0.45;
+    const stoneChance =
+      source === 'boss' || source === 'stone' ? 1.0 : source === 'oni' ? 0.65 : 0.45;
     if (Math.random() <= stoneChance) {
-      const count = source === 'stone' ? 2 : 1;
+      const count = source === 'boss' ? 3 : source === 'stone' ? 2 : 1;
       this.spawnSingleLootDrop('upgrade_stone', origin, { amount: count });
     }
 
-    // 3. Upgrade Helper / Booster Scroll drops (Metin Stones & rare Sentinel drops)
-    const boosterChance = source === 'stone' ? 0.6 : source === 'oni' ? 0.14 : 0;
+    // 3. Upgrade Helper / Booster Scroll drops (Boss, Metin Stones & rare Sentinel drops)
+    const boosterChance =
+      source === 'boss' ? 1.0 : source === 'stone' ? 0.6 : source === 'oni' ? 0.14 : 0;
     if (boosterChance > 0 && Math.random() <= boosterChance) {
       this.spawnSingleLootDrop('booster', origin, { boosterId: rollMetinBoosterDrop() });
     }
 
     // 4. Equipment drop(s)
-    if (source === 'stone') {
+    if (source === 'boss' || source === 'stone') {
       const itemCount = 2;
       for (let i = 0; i < itemCount; i++) {
-        this.spawnSingleLootDrop('equipment', origin, { item: rollEquipmentDrop('stone') });
+        this.spawnSingleLootDrop('equipment', origin, { item: rollEquipmentDrop(source) });
       }
     } else {
       const eqChance = source === 'oni' ? 0.78 : 0.58;
@@ -2202,50 +2452,63 @@ export class ArpgEngine {
   }
 
   private updateSpiritStone(dt: number, elapsed: number) {
-    if (this.stoneDead) {
-      this.stoneRespawnTimer -= dt;
-      if (this.stoneRespawnTimer <= 0) {
-        this.stoneDead = false;
-        this.stoneHp = this.stoneMaxHp;
-        this.wave70Spawned = false;
-        this.wave35Spawned = false;
-        this.spiritStone.coreGroup.visible = true;
-        this.spiritStone.skyBeam.visible = true;
-        this.spiritStone.skyBeamOuter.visible = true;
-        this.spiritStone.orbitShards.forEach((s) => (s.visible = true));
-        this.emitBanner('stoneRespawnInfo', 'cyan');
+    for (let sIdx = 0; sIdx < this.metinStones.length; sIdx++) {
+      const stone = this.metinStones[sIdx];
+      if (stone.dead) {
+        stone.respawnTimer -= dt;
+        if (stone.respawnTimer <= 0) {
+          stone.dead = false;
+          stone.hp = stone.maxHp;
+          stone.wave70Spawned = false;
+          stone.wave35Spawned = false;
+          stone.periodicWaveTimer = 8.5;
+          stone.rig.coreGroup.visible = true;
+          stone.rig.skyBeam.visible = true;
+          stone.rig.skyBeamOuter.visible = true;
+          stone.rig.orbitShards.forEach((s) => (s.visible = true));
+          this.emitBanner('stoneRespawnInfo', 'cyan');
+        }
+        continue;
       }
-      return;
-    }
 
-    const pulse = 0.85 + Math.sin(elapsed * 3.2) * 0.25;
-    this.spiritStone.light.intensity = 6.5 * pulse;
-    this.spiritStone.skyBeam.rotation.y = elapsed * 0.8;
-    this.spiritStone.skyBeamOuter.rotation.y = -elapsed * 0.45;
+      // Periodic defender wave while a Metin Stone is under attack
+      if (stone.hp < stone.maxHp) {
+        stone.periodicWaveTimer -= dt;
+        if (stone.periodicWaveTimer <= 0) {
+          stone.periodicWaveTimer = 9.0;
+          this.spawnMetinDefenderWave(stone, 2);
+        }
+      }
 
-    const beamScale = 0.75 + 0.25 * (this.stoneHp / this.stoneMaxHp);
-    this.spiritStone.skyBeam.scale.set(beamScale * pulse, 1, beamScale * pulse);
+      const pulse = 0.85 + Math.sin(elapsed * 3.2 + sIdx * 1.4) * 0.25;
+      stone.rig.light.intensity = 6.5 * pulse;
+      stone.rig.skyBeam.rotation.y = elapsed * 0.8;
+      stone.rig.skyBeamOuter.rotation.y = -elapsed * 0.45;
 
-    this.spiritStone.orbitShards.forEach((shard, idx) => {
-      const a = elapsed * 0.9 + (idx * Math.PI * 2) / 5;
-      shard.position.set(
-        Math.cos(a) * 1.95,
-        1.75 + Math.sin(elapsed * 2.4 + idx) * 0.35,
-        Math.sin(a) * 1.95,
-      );
-      shard.rotation.y = a * 2;
-      shard.rotation.x = elapsed + idx;
-    });
+      const beamScale = 0.75 + 0.25 * (stone.hp / stone.maxHp);
+      stone.rig.skyBeam.scale.set(beamScale * pulse, 1, beamScale * pulse);
 
-    if (this.stoneShakeTimer > 0) {
-      this.stoneShakeTimer -= dt;
-      this.spiritStone.coreGroup.position.set(
-        (Math.random() - 0.5) * 0.14,
-        0,
-        (Math.random() - 0.5) * 0.14,
-      );
-    } else {
-      this.spiritStone.coreGroup.position.set(0, 0, 0);
+      stone.rig.orbitShards.forEach((shard, idx) => {
+        const a = elapsed * 0.9 + (idx * Math.PI * 2) / 5 + sIdx * 0.8;
+        shard.position.set(
+          Math.cos(a) * 1.95,
+          1.75 + Math.sin(elapsed * 2.4 + idx) * 0.35,
+          Math.sin(a) * 1.95,
+        );
+        shard.rotation.y = a * 2;
+        shard.rotation.x = elapsed + idx;
+      });
+
+      if (stone.shakeTimer > 0) {
+        stone.shakeTimer -= dt;
+        stone.rig.coreGroup.position.set(
+          (Math.random() - 0.5) * 0.14,
+          0,
+          (Math.random() - 0.5) * 0.14,
+        );
+      } else {
+        stone.rig.coreGroup.position.set(0, 0, 0);
+      }
     }
   }
 
@@ -2502,6 +2765,30 @@ export class ArpgEngine {
   }
 
   private syncHudImmediate() {
+    let bossOverhead: BossOverheadHud | null = null;
+    const boss = this.enemies.find((e) => e.kind === 'boss' && !e.dead);
+    if (boss) {
+      const dist = Math.hypot(
+        boss.rig.root.position.x - this.playerPos.x,
+        boss.rig.root.position.z - this.playerPos.z,
+      );
+      if (dist <= 19 || boss.hp < boss.maxHp || this.activeTarget?.id === boss.id) {
+        _projVec
+          .set(boss.rig.root.position.x, 3.65, boss.rig.root.position.z)
+          .project(this.camera);
+        if (_projVec.z <= 1) {
+          bossOverhead = {
+            nameKey: 'shadowWarlordName',
+            hp: boss.hp,
+            maxHp: boss.maxHp,
+            screenX: THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 14, 86),
+            screenY: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 10, 72),
+            telegraphing: (boss.telegraphTimer ?? 0) > 0,
+          };
+        }
+      }
+    }
+
     this.callbacks.onHudUpdate({
       hp: Math.ceil(this.hp),
       maxHp: this.maxHp,
@@ -2525,6 +2812,7 @@ export class ArpgEngine {
         spiritBurstMax: this.spiritBurstCdMax,
       },
       target: this.activeTarget,
+      bossOverhead,
     });
   }
 

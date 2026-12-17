@@ -11,8 +11,10 @@ import React, {
 import { RotateCw, Smartphone } from 'lucide-react';
 import { ArpgEngine } from '@/lib/game/engine';
 import {
+  clearPlayerSave,
   computeItemStats,
   CosmeticAuraId,
+  createDefaultPlayerSave,
   EquipmentSlot,
   InventoryItem,
   loadPlayerSave,
@@ -37,8 +39,10 @@ import BlacksmithModal, {
   UpgradeResultFeedback,
 } from './BlacksmithModal';
 import CharacterSelectOverlay from './CharacterSelectOverlay';
+import FeedbackModal from './FeedbackModal';
 import GameHud from './GameHud';
 import InventoryModal from './InventoryModal';
+import SettingsModal from './SettingsModal';
 
 const INITIAL_HUD: PlayerHudSnapshot = {
   hp: 240,
@@ -63,6 +67,7 @@ const INITIAL_HUD: PlayerHudSnapshot = {
     spiritBurstMax: 5.5,
   },
   target: null,
+  bossOverhead: null,
 };
 
 const emptySubscribe = () => () => {};
@@ -114,6 +119,13 @@ function ArpgViewportSession() {
   const feedbackIdRef = useRef(1);
 
   const [initialSave] = useState<PlayerSaveData>(() => loadPlayerSave());
+  const initialProgressRef = useRef({
+    level: initialSave.level,
+    xp: initialSave.xp,
+    maxXp: initialSave.maxXp,
+    stonesDestroyed: initialSave.stonesDestroyed,
+    enemiesDefeated: initialSave.enemiesDefeated,
+  });
 
   const detectedTouch = useSyncExternalStore(
     emptySubscribe,
@@ -132,7 +144,14 @@ function ArpgViewportSession() {
   );
 
   const [worldEntered, setWorldEntered] = useState(false);
-  const [hud, setHud] = useState<PlayerHudSnapshot>(INITIAL_HUD);
+  const [hud, setHud] = useState<PlayerHudSnapshot>(() => ({
+    ...INITIAL_HUD,
+    level: initialSave.level,
+    xp: initialSave.xp,
+    maxXp: initialSave.maxXp,
+    stonesDestroyed: initialSave.stonesDestroyed,
+    enemiesDefeated: initialSave.enemiesDefeated,
+  }));
   const [damageNumbers, setDamageNumbers] = useState<FloatingDamageEvent[]>([]);
   const [banner, setBanner] = useState<GameBannerEvent | null>(null);
   const [lootNotifications, setLootNotifications] = useState<LootNotification[]>([]);
@@ -157,6 +176,8 @@ function ArpgViewportSession() {
 
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [blacksmithOpen, setBlacksmithOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [upgradeFeedback, setUpgradeFeedback] = useState<UpgradeResultFeedback | null>(null);
 
   const bagRef = useRef(bag);
@@ -168,6 +189,11 @@ function ArpgViewportSession() {
   useEffect(() => {
     savePlayerState({
       version: 1,
+      level: hud.level,
+      xp: hud.xp,
+      maxXp: hud.maxXp,
+      stonesDestroyed: hud.stonesDestroyed,
+      enemiesDefeated: hud.enemiesDefeated,
       gold,
       upgradeStones,
       boosters,
@@ -176,7 +202,20 @@ function ArpgViewportSession() {
       auraStyle,
       lang,
     });
-  }, [gold, upgradeStones, boosters, equipped, bag, auraStyle, lang]);
+  }, [
+    hud.level,
+    hud.xp,
+    hud.maxXp,
+    hud.stonesDestroyed,
+    hud.enemiesDefeated,
+    gold,
+    upgradeStones,
+    boosters,
+    equipped,
+    bag,
+    auraStyle,
+    lang,
+  ]);
 
   const quality: GraphicsQuality =
     qualityOverride ?? (detectedTouch ? 'balanced' : 'high');
@@ -288,6 +327,7 @@ function ArpgViewportSession() {
         },
       },
       initialQuality,
+      initialProgressRef.current,
     );
 
     engineRef.current = engine;
@@ -303,14 +343,66 @@ function ArpgViewportSession() {
     engineRef.current?.setCombatBonuses(totalStats);
   }, [totalStats]);
 
-  // Pause movement/combat while Inventory, Blacksmith, or Portrait Rotation lock is active
+  // Pause movement/combat while any modal or Portrait Rotation lock is active
   useEffect(() => {
-    engineRef.current?.setModalOpen(inventoryOpen || blacksmithOpen || isPortraitMobile);
-  }, [inventoryOpen, blacksmithOpen, isPortraitMobile]);
+    engineRef.current?.setModalOpen(
+      inventoryOpen || blacksmithOpen || settingsOpen || feedbackOpen || isPortraitMobile,
+    );
+  }, [inventoryOpen, blacksmithOpen, settingsOpen, feedbackOpen, isPortraitMobile]);
+
+  // Escape key closes active modal or opens Settings/Pause menu
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape') return;
+      if (feedbackOpen) {
+        setFeedbackOpen(false);
+        return;
+      }
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (inventoryOpen) {
+        setInventoryOpen(false);
+        return;
+      }
+      if (blacksmithOpen) {
+        setBlacksmithOpen(false);
+        return;
+      }
+      if (worldEntered) {
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [worldEntered, inventoryOpen, blacksmithOpen, settingsOpen, feedbackOpen]);
 
   const handleEnterWorld = useCallback(() => {
     setWorldEntered(true);
     engineRef.current?.setWorldEntered(true);
+  }, []);
+
+  const handleResetProgress = useCallback(() => {
+    clearPlayerSave();
+    const fresh = createDefaultPlayerSave();
+    setGold(fresh.gold);
+    setUpgradeStones(fresh.upgradeStones);
+    setBoosters(fresh.boosters);
+    setSelectedBooster(null);
+    setEquipped(fresh.equipped);
+    setBag(fresh.bag);
+    setAuraStyle(fresh.auraStyle);
+    setInventoryOpen(false);
+    setBlacksmithOpen(false);
+    setSettingsOpen(false);
+    engineRef.current?.resetProgress();
+
+    const bannerId = feedbackIdRef.current++;
+    setBanner({ id: bannerId, key: 'progressResetSuccess', tone: 'gold' });
+    window.setTimeout(() => {
+      setBanner((curr) => (curr?.id === bannerId ? null : curr));
+    }, 2600);
   }, []);
 
   const handleEquipFromBag = useCallback(
@@ -488,6 +580,7 @@ function ArpgViewportSession() {
           lang={lang}
           onToggleLanguage={handleToggleLanguage}
           onEnterWorld={handleEnterWorld}
+          onOpenFeedback={() => setFeedbackOpen(true)}
         />
       )}
 
@@ -515,12 +608,26 @@ function ArpgViewportSession() {
           onToggleHints={() => setShowHints((s) => !s)}
           onOpenInventory={() => {
             setBlacksmithOpen(false);
+            setSettingsOpen(false);
             setInventoryOpen((o) => !o);
           }}
           onOpenBlacksmith={() => {
             setInventoryOpen(false);
+            setSettingsOpen(false);
             setUpgradeFeedback(null);
             setBlacksmithOpen(true);
+          }}
+          onOpenSettings={() => {
+            setInventoryOpen(false);
+            setBlacksmithOpen(false);
+            setFeedbackOpen(false);
+            setSettingsOpen(true);
+          }}
+          onOpenFeedback={() => {
+            setInventoryOpen(false);
+            setBlacksmithOpen(false);
+            setSettingsOpen(false);
+            setFeedbackOpen(true);
           }}
           onPickupLoot={() => engineRef.current?.collectNearestLoot()}
           onJoystickMove={(x, y) => engineRef.current?.setJoystickInput(x, y)}
@@ -562,6 +669,22 @@ function ArpgViewportSession() {
           onAttemptUpgrade={handleAttemptUpgrade}
           onClose={() => setBlacksmithOpen(false)}
         />
+      )}
+
+      {worldEntered && settingsOpen && (
+        <SettingsModal
+          lang={lang}
+          level={hud.level}
+          gold={gold}
+          stonesDestroyed={hud.stonesDestroyed}
+          enemiesDefeated={hud.enemiesDefeated}
+          onResetProgress={handleResetProgress}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {feedbackOpen && (
+        <FeedbackModal lang={lang} onClose={() => setFeedbackOpen(false)} />
       )}
 
       {isPortraitMobile && (

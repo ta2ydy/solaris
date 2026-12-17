@@ -304,6 +304,84 @@ export class ProceduralAudioEngine {
     });
   }
 
+  public playMetinShatter() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // Deep resonant burst
+    const boom = this.ctx.createOscillator();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(160, now);
+    boom.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+    const bGain = this.ctx.createGain();
+    bGain.gain.setValueAtTime(0.3, now);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    boom.connect(bGain);
+    bGain.connect(this.ctx.destination);
+    boom.start(now);
+    boom.stop(now + 0.62);
+
+    // Crystalline shatter arpeggio
+    [1046.5, 1318.5, 1567.98].forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const shard = this.ctx.createOscillator();
+      shard.type = 'triangle';
+      shard.frequency.setValueAtTime(freq, now + idx * 0.045);
+      shard.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.28 + idx * 0.045);
+
+      const sGain = this.ctx.createGain();
+      sGain.gain.setValueAtTime(0.11, now + idx * 0.045);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34 + idx * 0.045);
+
+      shard.connect(sGain);
+      sGain.connect(this.ctx.destination);
+      shard.start(now + idx * 0.045);
+      shard.stop(now + 0.36 + idx * 0.045);
+    });
+  }
+
+  public playBossTelegraph() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const horn = this.ctx.createOscillator();
+    horn.type = 'sawtooth';
+    horn.frequency.setValueAtTime(115, now);
+    horn.frequency.linearRampToValueAtTime(145, now + 0.32);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 380;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+    horn.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    horn.start(now);
+    horn.stop(now + 0.4);
+  }
+
+  public playBossSlam() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(125, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+    sub.connect(gain);
+    gain.connect(this.ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.46);
+  }
+
   public dispose() {
     if (this.ctx) {
       void this.ctx.close();

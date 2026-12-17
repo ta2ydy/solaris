@@ -111,6 +111,9 @@ export interface TranslationStrings {
   enterWorldBtn: string;
 
   metinWaveBanner: string;
+  shadowWarlordName: string;
+  bossDefeatedBanner: string;
+  bossDangerTag: string;
   boosterSectionTitle: string;
   booster_blessing_scroll: string;
   booster_blessing_scroll_desc: string;
@@ -120,6 +123,38 @@ export interface TranslationStrings {
   boosterOwnedLabel: string;
   combatPowerLabel: string;
   pickedUpBooster: string;
+
+  // Settings & Reset Progress
+  settingsTitle: string;
+  settingsSubtitle: string;
+  resetProgressBtn: string;
+  resetConfirmTitle: string;
+  resetConfirmDesc: string;
+  resetConfirmYes: string;
+  resetConfirmCancel: string;
+  progressResetSuccess: string;
+
+  // Demo Polish: Patch Notes & Feedback
+  patchNotesTitle: string;
+  patchNotesVersion: string;
+  patchNote1: string;
+  patchNote2: string;
+  patchNote3: string;
+  patchNote4: string;
+  feedbackBtn: string;
+  feedbackTitle: string;
+  feedbackSubtitle: string;
+  feedbackRatingLabel: string;
+  feedbackCategoryLabel: string;
+  feedbackCatCombat: string;
+  feedbackCatVisuals: string;
+  feedbackCatMobile: string;
+  feedbackCatProgression: string;
+  feedbackNoteLabel: string;
+  feedbackNotePlaceholder: string;
+  feedbackSubmitBtn: string;
+  feedbackThanksTitle: string;
+  feedbackThanksDesc: string;
 
   // Day 2: Item Names (Metin2-inspired gear)
   item_ashwood_blade: string;
@@ -244,6 +279,9 @@ export const translations: Record<Language, TranslationStrings> = {
     enterWorldBtn: 'Enter Village',
 
     metinWaveBanner: 'Metin Defenders Summoned!',
+    shadowWarlordName: 'Shadow Warlord',
+    bossDefeatedBanner: 'Shadow Warlord Defeated!',
+    bossDangerTag: 'BOSS',
     boosterSectionTitle: 'Upgrade Helpers (Optional)',
     booster_blessing_scroll: 'Blessing Scroll',
     booster_blessing_scroll_desc: 'Prevents downgrade on failure',
@@ -253,6 +291,36 @@ export const translations: Record<Language, TranslationStrings> = {
     boosterOwnedLabel: 'Owned',
     combatPowerLabel: 'PvP Power',
     pickedUpBooster: 'Helper',
+
+    settingsTitle: 'Game Settings',
+    settingsSubtitle: 'Auto-save is active in browser storage',
+    resetProgressBtn: 'Reset Progress',
+    resetConfirmTitle: 'Reset all saved progress?',
+    resetConfirmDesc: 'This clears your level, Yang, Stones, gear, and +0 to +9 upgrades.',
+    resetConfirmYes: 'Yes, Reset',
+    resetConfirmCancel: 'Cancel',
+    progressResetSuccess: 'Progress reset to fresh start.',
+
+    patchNotesTitle: 'Patch Notes',
+    patchNotesVersion: 'v0.3 Demo',
+    patchNote1: 'Dual Metin Stones now summon wave defenders and burst into Yang, Stones, and rare gear.',
+    patchNote2: 'Added the Shadow Warlord Mini-Boss in the far north with telegraphed AoE slams and guaranteed Epic+ drops.',
+    patchNote3: 'Full auto-save & progress reset, +0 to +9 Blacksmith forging with glowing blade auras, and synthesized SFX.',
+    patchNote4: 'Landscape mobile controls with portrait rotation lock and eye-friendly dark Eastern lighting.',
+    feedbackBtn: 'Feedback',
+    feedbackTitle: 'Send Demo Feedback',
+    feedbackSubtitle: 'Help tune combat feel, mobile layout, and +9 progression.',
+    feedbackRatingLabel: 'Rating',
+    feedbackCategoryLabel: 'Category',
+    feedbackCatCombat: 'Combat & Skills',
+    feedbackCatVisuals: 'Visuals & Lighting',
+    feedbackCatMobile: 'Mobile Controls',
+    feedbackCatProgression: 'Loot & Blacksmith',
+    feedbackNoteLabel: 'Short Note',
+    feedbackNotePlaceholder: 'Share what felt great or what needs tuning...',
+    feedbackSubmitBtn: 'Submit Feedback',
+    feedbackThanksTitle: 'Thank you for your feedback!',
+    feedbackThanksDesc: 'Your rating and notes have been recorded for the next update.',
 
     item_ashwood_blade: 'Full Moon Sword',
     item_iron_sword: 'Red Iron Blade',
@@ -374,6 +442,9 @@ export const translations: Record<Language, TranslationStrings> = {
     enterWorldBtn: 'Köye Gir',
 
     metinWaveBanner: 'Metin Savunucuları Belirdi!',
+    shadowWarlordName: 'Gölge Savaş Lordu',
+    bossDefeatedBanner: 'Gölge Savaş Lordu Yenildi!',
+    bossDangerTag: 'BOSS',
     boosterSectionTitle: 'Basma Yardımcıları (İsteğe Bağlı)',
     booster_blessing_scroll: 'Kutsama Kağıdı',
     booster_blessing_scroll_desc: 'Başarısız olursa seviye düşmesini önler',
@@ -383,6 +454,36 @@ export const translations: Record<Language, TranslationStrings> = {
     boosterOwnedLabel: 'Adet',
     combatPowerLabel: 'PvP Gücü',
     pickedUpBooster: 'Yardımcı',
+
+    settingsTitle: 'Oyun Ayarları',
+    settingsSubtitle: 'İlerlemeniz tarayıcıya otomatik kaydedilir',
+    resetProgressBtn: 'İlerlemeyi Sıfırla',
+    resetConfirmTitle: 'Tüm kayıtlı ilerleme sıfırlansın mı?',
+    resetConfirmDesc: 'Seviye, Yang, Taşlar, ekipmanlar ve +0 ile +9 arası artı basmalar sıfırlanır.',
+    resetConfirmYes: 'Evet, Sıfırla',
+    resetConfirmCancel: 'İptal',
+    progressResetSuccess: 'İlerleme başlangıç durumuna sıfırlandı.',
+
+    patchNotesTitle: 'Yama Notları',
+    patchNotesVersion: 'v0.3 Demo',
+    patchNote1: 'Çift Metin Taşı kırılırken savunma dalgaları çağırır ve Yang, Yükseltme Taşı ile nadir eşya düşürür.',
+    patchNote2: 'Haritanın kuzey ucuna uyarı halkalı alan saldırısı yapan ve garantili yüksek nadirlikte ganimet bırakan Gölge Savaş Lordu eklendi.',
+    patchNote3: 'Otomatik kayıt ve sıfırlama, +7/+8/+9 parlayan silah auralı Demirci sistemi ve sentezlenmiş ses efektleri.',
+    patchNote4: 'Yatay mobil kontrol düzeni, dikey ekran uyarısı ve göz yormayan karanlık Doğu fantezi ışıklandırması.',
+    feedbackBtn: 'Geri Bildirim',
+    feedbackTitle: 'Demo Geri Bildirimi',
+    feedbackSubtitle: 'Dövüş hissi, mobil kontroller ve +9 dengesi hakkında görüşünü paylaş.',
+    feedbackRatingLabel: 'Puan',
+    feedbackCategoryLabel: 'Kategori',
+    feedbackCatCombat: 'Dövüş ve Yetenekler',
+    feedbackCatVisuals: 'Görseller ve Işık',
+    feedbackCatMobile: 'Mobil Kontroller',
+    feedbackCatProgression: 'Ganimet ve Demirci',
+    feedbackNoteLabel: 'Kısa Not',
+    feedbackNotePlaceholder: 'Beğendiğin yönleri veya geliştirilecek noktaları yaz...',
+    feedbackSubmitBtn: 'Gönder',
+    feedbackThanksTitle: 'Geri bildiriminiz için teşekkürler!',
+    feedbackThanksDesc: 'Puanınız ve notunuz sonraki güncelleme için kaydedildi.',
 
     item_ashwood_blade: 'Dolunay Kılıcı',
     item_iron_sword: 'Kırmızı Demir Pala',

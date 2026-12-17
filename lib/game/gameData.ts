@@ -306,11 +306,15 @@ export function computeItemStats(item: InventoryItem): ComputedItemStats {
 
 const RARITY_ORDER: ItemRarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
-export function rollEquipmentDrop(source: 'wolf' | 'oni' | 'stone'): InventoryItem {
+export function rollEquipmentDrop(source: 'wolf' | 'oni' | 'stone' | 'boss'): InventoryItem {
   const roll = Math.random();
   let rarity: ItemRarity = 'common';
 
-  if (source === 'stone') {
+  if (source === 'boss') {
+    if (roll > 0.55) rarity = 'legendary';
+    else if (roll > 0.15) rarity = 'epic';
+    else rarity = 'rare';
+  } else if (source === 'stone') {
     if (roll > 0.8) rarity = 'legendary';
     else if (roll > 0.42) rarity = 'epic';
     else rarity = 'rare';
@@ -331,7 +335,16 @@ export function rollEquipmentDrop(source: 'wolf' | 'oni' | 'stone'): InventoryIt
     (d) => RARITY_ORDER.indexOf(d.minRarity) <= rarityIdx,
   );
   const picked = eligible[Math.floor(Math.random() * eligible.length)] ?? ITEM_CATALOG[1];
-  const initialPlus = source === 'stone' && Math.random() > 0.5 ? 2 : Math.random() > 0.78 ? 1 : 0;
+  const initialPlus =
+    source === 'boss'
+      ? Math.random() > 0.45
+        ? 3
+        : 2
+      : source === 'stone' && Math.random() > 0.5
+        ? 2
+        : Math.random() > 0.78
+          ? 1
+          : 0;
 
   return createItemInstance(picked.id, rarity, initialPlus);
 }
@@ -460,6 +473,11 @@ export function resolveUpgradeAttempt(
 
 export interface PlayerSaveData {
   version: 1;
+  level: number;
+  xp: number;
+  maxXp: number;
+  stonesDestroyed: number;
+  enemiesDefeated: number;
   gold: number;
   upgradeStones: number;
   boosters: Record<UpgradeBoosterId, number>;
@@ -476,6 +494,11 @@ export function createDefaultPlayerSave(): PlayerSaveData {
   bag[0] = createItemInstance('iron_sword', 'uncommon', 2);
   return {
     version: 1,
+    level: 1,
+    xp: 0,
+    maxXp: 150,
+    stonesDestroyed: 0,
+    enemiesDefeated: 0,
     gold: 160,
     upgradeStones: 4,
     boosters: {
@@ -509,6 +532,17 @@ export function loadPlayerSave(): PlayerSaveData {
 
     return {
       version: 1,
+      level: typeof parsed.level === 'number' && parsed.level >= 1 ? Math.floor(parsed.level) : fallback.level,
+      xp: typeof parsed.xp === 'number' && parsed.xp >= 0 ? Math.floor(parsed.xp) : fallback.xp,
+      maxXp: typeof parsed.maxXp === 'number' && parsed.maxXp >= 50 ? Math.floor(parsed.maxXp) : fallback.maxXp,
+      stonesDestroyed:
+        typeof parsed.stonesDestroyed === 'number' && parsed.stonesDestroyed >= 0
+          ? Math.floor(parsed.stonesDestroyed)
+          : fallback.stonesDestroyed,
+      enemiesDefeated:
+        typeof parsed.enemiesDefeated === 'number' && parsed.enemiesDefeated >= 0
+          ? Math.floor(parsed.enemiesDefeated)
+          : fallback.enemiesDefeated,
       gold: typeof parsed.gold === 'number' && parsed.gold >= 0 ? parsed.gold : fallback.gold,
       upgradeStones:
         typeof parsed.upgradeStones === 'number' && parsed.upgradeStones >= 0
@@ -545,6 +579,15 @@ export function savePlayerState(data: PlayerSaveData): void {
     window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
   } catch {
     // Ignore storage quota errors gracefully
+  }
+}
+
+export function clearPlayerSave(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SAVE_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors gracefully
   }
 }
 

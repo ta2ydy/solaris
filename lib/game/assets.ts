@@ -964,6 +964,36 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   innerRing.receiveShadow = true;
   group.add(innerRing);
 
+  // Clean Safe Zone boundary aura ring & subtle boundary markers
+  const safeAuraMat = new THREE.MeshBasicMaterial({
+    color: 0xd97706,
+    transparent: true,
+    opacity: 0.28,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const safeBoundaryRing = new THREE.Mesh(new THREE.RingGeometry(9.92, 10.22, 48), safeAuraMat);
+  safeBoundaryRing.rotation.x = -Math.PI / 2;
+  safeBoundaryRing.position.y = 0.065;
+  group.add(safeBoundaryRing);
+
+  const outerRimGlow = new THREE.Mesh(
+    new THREE.RingGeometry(9.6, 9.9, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.12,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  outerRimGlow.rotation.x = -Math.PI / 2;
+  outerRimGlow.position.y = 0.062;
+  group.add(outerRimGlow);
+
   // 4 Perimeter Torches around Lantern Square
   const torchCoords = [
     [-6.6, -6.6],
@@ -1756,6 +1786,206 @@ export function createCursedOniRig(textures: ProceduralTextureSet): EnemyRig {
     weaponPivot,
     leftArmPivot,
     hitFlashMeshes: [torso, cranium, warHelm],
+  };
+}
+
+/**
+ * Far-North Mini-Boss: Shadow Warlord (Obsidian & Crimson Oni Chieftain) with
+ * horned crown helm, dual spiked skull pauldrons, smoldering chest core, tattered cape,
+ * and massive notched Obsidian War Halberd.
+ */
+export function createWarlordBossRig(textures: ProceduralTextureSet): EnemyRig {
+  const root = new THREE.Group();
+  addShadowDisc(root, 1.55, textures.softGlow);
+
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.y = 1.32;
+  root.add(bodyPivot);
+
+  const torsoPivot = new THREE.Group();
+  torsoPivot.rotation.x = 0.12;
+  bodyPivot.add(torsoPivot);
+
+  const obsidianSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x141722,
+    metalness: 0.9,
+    roughness: 0.3,
+  });
+  const crimsonTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x6b1224,
+    metalness: 0.68,
+    roughness: 0.36,
+  });
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xa1762c,
+    metalness: 0.85,
+    roughness: 0.28,
+  });
+  const boneMat = new THREE.MeshStandardMaterial({
+    color: 0x857d72,
+    roughness: 0.68,
+    metalness: 0.16,
+  });
+  const crimsonCoreMat = new THREE.MeshStandardMaterial({
+    color: 0xff2e55,
+    emissive: 0xe11d48,
+    emissiveIntensity: 2.35,
+  });
+
+  // Armored Greaves & Tassets
+  const pelvis = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.42, 0.32, 8),
+    obsidianSteelMat,
+  );
+  pelvis.position.y = 0.06;
+  pelvis.castShadow = true;
+  torsoPivot.add(pelvis);
+
+  const warSkirt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.64, 0.78, 8, 1, true),
+    crimsonTrimMat,
+  );
+  warSkirt.position.y = -0.32;
+  torsoPivot.add(warSkirt);
+
+  // Broad Warlord Chestplate
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.56, 0.34, 1.08, 8),
+    obsidianSteelMat,
+  );
+  torso.position.y = 0.64;
+  torso.scale.set(1.28, 1, 0.84);
+  torso.castShadow = true;
+  torsoPivot.add(torso);
+
+  // Glowing Crimson War Core
+  const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), crimsonCoreMat);
+  chestCore.position.set(0, 0.7, 0.38);
+  chestCore.layers.enable(BLOOM_LAYER);
+  torsoPivot.add(chestCore);
+
+  // Heavy Cape
+  const cape = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.15, 1.65, 2, 3),
+    crimsonTrimMat,
+  );
+  cape.position.set(0, 0.32, -0.44);
+  cape.rotation.x = 0.16;
+  torsoPivot.add(cape);
+
+  // Crowned Horned Warhelm
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.38, 0.08);
+  torsoPivot.add(headGroup);
+
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), obsidianSteelMat);
+  cranium.scale.set(0.95, 1.08, 1.0);
+  cranium.castShadow = true;
+  headGroup.add(cranium);
+
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.29, 0.18, 8), goldTrimMat);
+  crown.position.y = 0.14;
+  headGroup.add(crown);
+
+  // Twin sweeping boss horns
+  [-1, 1].forEach((side) => {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.56, 6), boneMat);
+    horn.position.set(side * 0.28, 0.34, -0.02);
+    horn.rotation.z = -side * 0.62;
+    horn.rotation.x = 0.18;
+    headGroup.add(horn);
+
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.036, 0.04), crimsonCoreMat);
+    eye.position.set(side * 0.1, 0.02, 0.26);
+    eye.rotation.z = side * 0.22;
+    eye.layers.enable(BLOOM_LAYER);
+    headGroup.add(eye);
+  });
+
+  // Heavy Armored Legs
+  const limbs: THREE.Group[] = [];
+  [-0.25, 0.25].forEach((lx) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(lx, -0.05, 0);
+    bodyPivot.add(legPivot);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.62, 7), obsidianSteelMat);
+    thigh.position.y = -0.32;
+    thigh.castShadow = true;
+    legPivot.add(thigh);
+
+    const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.62, 7), crimsonTrimMat);
+    greave.position.y = -0.88;
+    greave.castShadow = true;
+    legPivot.add(greave);
+
+    limbs.push(legPivot);
+  });
+
+  const addBossPauldron = (parent: THREE.Group, side: number) => {
+    const pauldron = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      obsidianSteelMat,
+    );
+    pauldron.rotation.z = -side * 0.45;
+    pauldron.castShadow = true;
+    parent.add(pauldron);
+
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.42, 5), goldTrimMat);
+    spike.position.set(side * 0.18, 0.24, 0);
+    spike.rotation.z = -side * 0.58;
+    parent.add(spike);
+  };
+
+  // Right Weapon Arm + Massive Obsidian War Halberd
+  const weaponPivot = new THREE.Group();
+  weaponPivot.position.set(0.72, 1.02, 0);
+  torsoPivot.add(weaponPivot);
+  addBossPauldron(weaponPivot, 1);
+
+  const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.85, 7), obsidianSteelMat);
+  rArm.position.y = -0.44;
+  rArm.castShadow = true;
+  weaponPivot.add(rArm);
+
+  const halberdGroup = new THREE.Group();
+  halberdGroup.position.set(0, -0.82, 0.22);
+  halberdGroup.rotation.x = Math.PI / 2 - 0.25;
+  weaponPivot.add(halberdGroup);
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.048, 2.9, 8), obsidianSteelMat);
+  shaft.position.y = 0.45;
+  halberdGroup.add(shaft);
+
+  const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.56), obsidianSteelMat);
+  axeHead.position.set(0, 1.62, 0.24);
+  axeHead.castShadow = true;
+  halberdGroup.add(axeHead);
+
+  const axeEdge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.96, 0.1), crimsonCoreMat);
+  axeEdge.position.set(0, 1.62, 0.5);
+  axeEdge.layers.enable(BLOOM_LAYER);
+  halberdGroup.add(axeEdge);
+
+  // Left Armored Arm
+  const leftArmPivot = new THREE.Group();
+  leftArmPivot.position.set(-0.72, 1.02, 0);
+  torsoPivot.add(leftArmPivot);
+  addBossPauldron(leftArmPivot, -1);
+
+  const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.85, 7), obsidianSteelMat);
+  lArm.position.y = -0.44;
+  lArm.castShadow = true;
+  leftArmPivot.add(lArm);
+
+  return {
+    root,
+    bodyPivot,
+    torsoPivot,
+    limbs,
+    weaponPivot,
+    leftArmPivot,
+    hitFlashMeshes: [torso, cranium, axeHead],
   };
 }
 

@@ -14,10 +14,19 @@ export interface SkillCooldownState {
 
 export interface TargetHudState {
   id: string;
-  nameKey: 'spiritStoneName' | 'shadowWolfName' | 'cursedOniName';
+  nameKey: 'spiritStoneName' | 'shadowWolfName' | 'cursedOniName' | 'shadowWarlordName';
   hp: number;
   maxHp: number;
   isBoss: boolean;
+}
+
+export interface BossOverheadHud {
+  nameKey: 'shadowWarlordName';
+  hp: number;
+  maxHp: number;
+  screenX: number;
+  screenY: number;
+  telegraphing: boolean;
 }
 
 export interface FloatingDamageEvent {
@@ -72,6 +81,7 @@ export interface PlayerHudSnapshot {
   enemiesDefeated: number;
   cooldowns: SkillCooldownState;
   target: TargetHudState | null;
+  bossOverhead: BossOverheadHud | null;
 }
 
 export interface GameBannerEvent {
@@ -79,9 +89,11 @@ export interface GameBannerEvent {
   key:
     | 'levelUpBanner'
     | 'stoneShatteredBanner'
+    | 'bossDefeatedBanner'
     | 'respawningBanner'
     | 'notEnoughMp'
     | 'stoneRespawnInfo'
-    | 'metinWaveBanner';
+    | 'metinWaveBanner'
+    | 'progressResetSuccess';
   tone: 'gold' | 'crimson' | 'cyan';
 }

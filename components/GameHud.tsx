@@ -11,9 +11,12 @@ import {
   Hammer,
   Hand,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Monitor,
+  Settings,
   Shield,
+  Skull,
   Smartphone,
   Sparkles,
   Sword,
@@ -56,6 +59,8 @@ interface GameHudProps {
   onToggleHints: () => void;
   onOpenInventory: () => void;
   onOpenBlacksmith: () => void;
+  onOpenSettings: () => void;
+  onOpenFeedback: () => void;
   onPickupLoot: () => void;
   onJoystickMove: (x: number, y: number) => void;
   onAttack: () => void;
@@ -87,6 +92,8 @@ export default function GameHud({
   onToggleHints,
   onOpenInventory,
   onOpenBlacksmith,
+  onOpenSettings,
+  onOpenFeedback,
   onPickupLoot,
   onJoystickMove,
   onAttack,
@@ -139,6 +146,41 @@ export default function GameHud({
             </div>
           );
         })}
+
+        {/* Overhead Boss HP Bar projected above Shadow Warlord */}
+        {hud.bossOverhead && (
+          <div
+            style={{
+              left: `${hud.bossOverhead.screenX}%`,
+              top: `${hud.bossOverhead.screenY}%`,
+              transform: 'translate(-50%, -100%)',
+            }}
+            className={`absolute w-44 sm:w-52 rounded-md bg-[#090d16]/92 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.75)] border transition-colors ${
+              hud.bossOverhead.telegraphing
+                ? 'border-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.65)]'
+                : 'border-rose-500/50'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] mb-1">
+              <span className="flex items-center gap-1 font-display font-bold text-rose-200 truncate">
+                <Skull className="w-3 h-3 text-rose-400 shrink-0" />
+                <span>{t.bossDangerTag}</span>
+                <span className="text-slate-100 truncate">· {t[hud.bossOverhead.nameKey]}</span>
+              </span>
+              <span className="text-rose-200/90 tabular-nums text-[9px] sm:text-[10px] shrink-0">
+                {hud.bossOverhead.hp}/{hud.bossOverhead.maxHp}
+              </span>
+            </div>
+            <div className="h-2 rounded-sm bg-slate-950 border border-white/10 overflow-hidden">
+              <div
+                style={{
+                  width: `${Math.max(0, Math.min(100, (hud.bossOverhead.hp / hud.bossOverhead.maxHp) * 100))}%`,
+                }}
+                className="h-full bg-gradient-to-r from-rose-800 via-rose-500 to-amber-500 transition-all duration-150"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Floating World-Projected Nearby Loot Label */}
         {hud.nearbyLoot && (
@@ -406,6 +448,30 @@ export default function GameHud({
                 <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-200" />
               )}
             </button>
+
+            {/* Feedback Button (shown in top bar on touch so bottom-left joystick stays clear) */}
+            {isTouchActive && (
+              <button
+                type="button"
+                onClick={onOpenFeedback}
+                className="h-8 w-8 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                aria-label={t.feedbackBtn}
+                title={t.feedbackBtn}
+              >
+                <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+              </button>
+            )}
+
+            {/* Settings / Reset Progress Button */}
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              aria-label={t.settingsTitle}
+              title={t.settingsTitle}
+            >
+              <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-200" />
+            </button>
           </div>
 
           {/* Crisp Floating Loot Pickup Notifications */}
@@ -658,6 +724,16 @@ export default function GameHud({
               </button>
             )}
           </div>
+
+          {/* Discreet Corner Feedback Button on PC */}
+          <button
+            type="button"
+            onClick={onOpenFeedback}
+            className="pointer-events-auto fixed bottom-3 left-3 h-8 px-2.5 rounded-md bg-[#0b0f18]/86 hover:bg-[#131a29] border border-slate-500/35 text-[11px] font-medium text-slate-200 flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-amber-300" />
+            <span>{t.feedbackBtn}</span>
+          </button>
         </div>
       )}
     </div>
