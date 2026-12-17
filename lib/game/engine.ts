@@ -10,6 +10,7 @@ import {
   BLOOM_LAYER,
   createCursedOniRig,
   createEasternTree,
+  createLootDropRig,
   createShadowWolfRig,
   createSpiritStoneRig,
   createStonePillar,
@@ -17,16 +18,20 @@ import {
   createVillageSquare,
   createWarriorRig,
   EnemyRig,
+  LootDropRig,
   SpiritStoneRig,
   TorchRig,
   WarriorRig,
 } from './assets';
 import { ProceduralAudioEngine } from './audio';
+import { InventoryItem, RARITY_CONFIG, rollEquipmentDrop } from './gameData';
 import { createProceduralTextures, ProceduralTextureSet } from './textures';
 import {
+  CombatBonuses,
   FloatingDamageEvent,
   GameBannerEvent,
   GraphicsQuality,
+  NearbyLootInfo,
   PlayerHudSnapshot,
   TargetHudState,
 } from './types';
@@ -93,10 +98,28 @@ interface EnemyEntity {
   radius: number;
 }
 
+interface LootDropEntity {
+  id: string;
+  kind: 'gold' | 'upgrade_stone' | 'equipment';
+  rig: LootDropRig;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  amount?: number;
+  item?: InventoryItem;
+  age: number;
+}
+
 export interface EngineCallbacks {
   onHudUpdate: (snapshot: PlayerHudSnapshot) => void;
   onDamageNumber: (event: FloatingDamageEvent) => void;
   onBanner: (banner: GameBannerEvent) => void;
+  onLootPickup: (loot: {
+    kind: 'gold' | 'upgrade_stone' | 'equipment';
+    amount?: number;
+    item?: InventoryItem;
+  }) => boolean;
+  onInteractBlacksmith: () => void;
+  onToggleInventoryKey: () => void;
 }
 
 export class ArpgEngine {
@@ -131,8 +154,15 @@ export class ArpgEngine {
 
   private particles: Particle[] = [];
   private slashVfxs: SlashArcVfx[] = [];
+  private lootDrops: LootDropEntity[] = [];
+  private lootIdSeq = 1;
   private sparkGeo = new THREE.OctahedronGeometry(0.085, 0);
   private ringGeo = new THREE.RingGeometry(0.55, 1.0, 28);
+
+  // World/Modal Pause & NPC proximity
+  private worldEntered = false;
+  private modalOpen = false;
+  private blacksmithPos = new THREE.Vector3(-4.1, 0, 1.65);
 
   // Spirit Stone state
   private stonePos = new THREE.Vector3(0, 0, -24.5);
@@ -145,6 +175,7 @@ export class ArpgEngine {
   // Player state
   private playerPos = new THREE.Vector3(0, 0, 3.2);
   private playerYaw = Math.PI; // Facing north toward shrine gate & Spirit Stone
+  private baseMaxHp = 240;
   private hp = 240;
   private maxHp = 240;
   private mp = 120;
@@ -155,6 +186,15 @@ export class ArpgEngine {
   private stonesDestroyed = 0;
   private enemiesDefeated = 0;
   private deadRespawnTimer = 0;
+  private combatBonuses: CombatBonuses = {
+    attack: 8,
+    defense: 0,
+    maxHp: 0,
+    critChance: 2,
+    weaponPlusLevel: 0,
+  };
+  private nearbyLoot: NearbyLootInfo | null = null;
+  private nearBlacksmith = false;
 
   // Combat & Action state
   private comboStep = 0; // 0 idle, 1..3 active swing
@@ -641,14 +681,133 @@ export class ArpgEngine {
     this.audio.setMuted(muted);
   }
 
+  public setWorldEntered(entered: boolean) {
+    this.worldEntered = entered;
+    if (entered) {
+      this.audio.unlock();
+    }
+  }
+
+  public setModalOpen(open: boolean) {
+    this.modalOpen = open;
+    if (open) {
+      this.keys.clear();
+      this.joyVec.x = 0;
+      this.joyVec.y = 0;
+    }
+  }
+
+  public setCombatBonuses(bonuses: CombatBonuses) {
+    const prevMaxHp = this.maxHp;
+    this.combatBonuses = bonuses;
+    this.maxHp = this.baseMaxHp + bonuses.maxHp;
+    if (this.maxHp > prevMaxHp) {
+      this.hp = Math.min(this.maxHp, this.hp + (this.maxHp - prevMaxHp));
+    } else {
+      this.hp = Math.min(this.hp, this.maxHp);
+    }
+    this.applyWeaponUpgradeAura(bonuses.weaponPlusLevel);
+  }
+
+  private applyWeaponUpgradeAura(plusLevel: number) {
+    const { swordGlowMat, swordAuraMesh, swordAuraMat } = this.playerRig;
+    if (plusLevel >= 9) {
+      swordGlowMat.color.setHex(0xfef08a);
+      swordGlowMat.emissive.setHex(0xfbbf24);
+      swordGlowMat.emissiveIntensity = 5.4;
+      swordAuraMesh.visible = true;
+      swordAuraMat.color.setHex(0xfbbf24);
+      swordAuraMat.opacity = 0.48;
+      swordAuraMesh.scale.set(1.25, 1.05, 1.25);
+    } else if (plusLevel === 8) {
+      swordGlowMat.color.setHex(0xe9d5ff);
+      swordGlowMat.emissive.setHex(0xa855f7);
+      swordGlowMat.emissiveIntensity = 4.3;
+      swordAuraMesh.visible = true;
+      swordAuraMat.color.setHex(0xc084fc);
+      swordAuraMat.opacity = 0.34;
+      swordAuraMesh.scale.set(1.1, 1.02, 1.1);
+    } else if (plusLevel === 7) {
+      swordGlowMat.color.setHex(0xbae6fd);
+      swordGlowMat.emissive.setHex(0x38bdf8);
+      swordGlowMat.emissiveIntensity = 3.4;
+      swordAuraMesh.visible = true;
+      swordAuraMat.color.setHex(0x38bdf8);
+      swordAuraMat.opacity = 0.22;
+      swordAuraMesh.scale.set(0.95, 1.0, 0.95);
+    } else {
+      swordGlowMat.color.setHex(0xff6b3d);
+      swordGlowMat.emissive.setHex(0xff451a);
+      swordGlowMat.emissiveIntensity = 2.4 + plusLevel * 0.12;
+      swordAuraMesh.visible = false;
+      swordAuraMat.opacity = 0;
+    }
+  }
+
+  public playForgeEffect(success: boolean) {
+    this.audio.unlock();
+    if (success) {
+      this.audio.playUpgradeSuccess();
+      this.spawnBurstParticles(
+        _vec3A.set(-5.0, 1.2, 0.85),
+        0xfbbf24,
+        26,
+        7.5,
+        0.65,
+      );
+      this.spawnGroundRing(_vec3A.set(-4.8, 0, 0.9), 0xfbbf24, 3.6, 0.55);
+    } else {
+      this.audio.playUpgradeFail();
+      this.spawnBurstParticles(
+        _vec3A.set(-5.0, 1.1, 0.85),
+        0x94a3b8,
+        16,
+        4.2,
+        0.55,
+      );
+    }
+  }
+
+  public collectNearestLoot(): boolean {
+    if (!this.worldEntered) return false;
+    let bestIdx = -1;
+    let bestDistSq = 3.8 * 3.8;
+
+    for (let i = 0; i < this.lootDrops.length; i++) {
+      const drop = this.lootDrops[i];
+      if (drop.kind === 'gold') continue;
+      const dx = drop.pos.x - this.playerPos.x;
+      const dz = drop.pos.z - this.playerPos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx === -1) return false;
+    return this.tryCollectLootAtIndex(bestIdx);
+  }
+
+  public openBlacksmithIfNear() {
+    if (this.nearBlacksmith) {
+      this.callbacks.onInteractBlacksmith();
+    }
+  }
+
   public setJoystickInput(x: number, y: number) {
+    if (!this.worldEntered || this.modalOpen) {
+      this.joyVec.x = 0;
+      this.joyVec.y = 0;
+      return;
+    }
     this.joyVec.x = x;
     this.joyVec.y = y;
   }
 
   public triggerAttack() {
     this.audio.unlock();
-    if (this.deadRespawnTimer > 0 || this.whirlwindTimer > 0) return;
+    if (!this.worldEntered || this.modalOpen || this.deadRespawnTimer > 0 || this.whirlwindTimer > 0) return;
 
     // Allow queueing or starting next combo hit slightly before current finishes
     if (this.attackAnimTimer > 0.11) return;
@@ -671,7 +830,7 @@ export class ArpgEngine {
 
   public triggerDash() {
     this.audio.unlock();
-    if (this.deadRespawnTimer > 0 || this.dashCd > 0 || this.dashTimer > 0) return;
+    if (!this.worldEntered || this.modalOpen || this.deadRespawnTimer > 0 || this.dashCd > 0 || this.dashTimer > 0) return;
 
     this.dashCd = this.dashCdMax;
     this.dashTimer = 0.18;
@@ -696,7 +855,7 @@ export class ArpgEngine {
 
   public triggerWhirlwind() {
     this.audio.unlock();
-    if (this.deadRespawnTimer > 0 || this.whirlwindCd > 0) return;
+    if (!this.worldEntered || this.modalOpen || this.deadRespawnTimer > 0 || this.whirlwindCd > 0) return;
     const mpCost = 18;
     if (this.mp < mpCost) {
       this.emitBanner('notEnoughMp', 'cyan');
@@ -715,7 +874,7 @@ export class ArpgEngine {
 
   public triggerSpiritBurst() {
     this.audio.unlock();
-    if (this.deadRespawnTimer > 0 || this.spiritBurstCd > 0) return;
+    if (!this.worldEntered || this.modalOpen || this.deadRespawnTimer > 0 || this.spiritBurstCd > 0) return;
     const mpCost = 26;
     if (this.mp < mpCost) {
       this.emitBanner('notEnoughMp', 'cyan');
@@ -787,7 +946,23 @@ export class ArpgEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (!this.worldEntered) return;
     const code = e.code;
+
+    if (code === 'KeyI') {
+      this.callbacks.onToggleInventoryKey();
+      return;
+    }
+    if (code === 'KeyE') {
+      if (this.modalOpen) return;
+      const picked = this.collectNearestLoot();
+      if (!picked && this.nearBlacksmith) {
+        this.callbacks.onInteractBlacksmith();
+      }
+      return;
+    }
+
+    if (this.modalOpen) return;
     this.keys.add(code);
     if (code === 'Space') {
       e.preventDefault();
@@ -812,12 +987,48 @@ export class ArpgEngine {
   };
 
   private onPointerDown = (e: PointerEvent) => {
-    if (e.pointerType === 'touch' || e.button !== 0) return;
+    if (!this.worldEntered || this.modalOpen) return;
+    if (e.button !== 0 && e.pointerType !== 'touch') return;
+
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    this.hasPointerAim = true;
-    this.triggerAttack();
+    if (e.pointerType !== 'touch') {
+      this.hasPointerAim = true;
+    }
+
+    // Raycast click against ground-level Loot Drops & Blacksmith NPC
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    if (this.raycaster.ray.intersectPlane(this.groundPlane, _vec3A)) {
+      // 1. Check clicked loot drop within player pickup radius (5.0)
+      for (let i = 0; i < this.lootDrops.length; i++) {
+        const drop = this.lootDrops[i];
+        const clickDist = Math.hypot(_vec3A.x - drop.pos.x, _vec3A.z - drop.pos.z);
+        const playerDist = Math.hypot(this.playerPos.x - drop.pos.x, this.playerPos.z - drop.pos.z);
+        if (clickDist < 1.35 && playerDist < 5.0) {
+          this.tryCollectLootAtIndex(i);
+          return;
+        }
+      }
+
+      // 2. Check clicked Blacksmith NPC within interaction range (6.5)
+      const clickNpcDist = Math.hypot(
+        _vec3A.x - this.blacksmithPos.x,
+        _vec3A.z - this.blacksmithPos.z,
+      );
+      const playerNpcDist = Math.hypot(
+        this.playerPos.x - this.blacksmithPos.x,
+        this.playerPos.z - this.blacksmithPos.z,
+      );
+      if (clickNpcDist < 1.5 && playerNpcDist < 6.5) {
+        this.callbacks.onInteractBlacksmith();
+        return;
+      }
+    }
+
+    if (e.pointerType !== 'touch') {
+      this.triggerAttack();
+    }
   };
 
   private onWheel = (e: WheelEvent) => {
@@ -967,6 +1178,14 @@ export class ArpgEngine {
   }
 
   private updateGame(dt: number, elapsed: number) {
+    if (!this.worldEntered) {
+      // Animate live moonlit world behind the Character Select overlay
+      this.updateSpiritStone(dt, elapsed);
+      this.updateEnvironmentLights(elapsed);
+      this.updateCamera(dt);
+      return;
+    }
+
     // Cooldowns & timers
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.whirlwindCd = Math.max(0, this.whirlwindCd - dt);
@@ -989,6 +1208,11 @@ export class ArpgEngine {
     }
 
     const inSafeZone = this.playerPos.length() < SAFE_ZONE_RADIUS;
+    this.nearBlacksmith =
+      Math.hypot(
+        this.playerPos.x - this.blacksmithPos.x,
+        this.playerPos.z - this.blacksmithPos.z,
+      ) < 4.2;
 
     // Passive HP & MP regeneration (boosted inside Lantern Square)
     if (this.deadRespawnTimer <= 0) {
@@ -998,10 +1222,13 @@ export class ArpgEngine {
       this.mp = Math.min(this.maxMp, this.mp + mpRegen * dt);
     }
 
-    this.updatePlayerMovementAndCombat(dt, elapsed);
-    this.updateEnemies(dt, elapsed);
+    if (!this.modalOpen) {
+      this.updatePlayerMovementAndCombat(dt, elapsed);
+      this.updateEnemies(dt, elapsed);
+    }
     this.updateSpiritStone(dt, elapsed);
     this.updateEnvironmentLights(elapsed);
+    this.updateLootDrops(dt, elapsed);
     this.updateParticlesAndVfxs(dt);
     this.updateCamera(dt);
 
@@ -1072,7 +1299,13 @@ export class ArpgEngine {
       const expectedTicks = this.whirlwindTimer < 0.24 ? 2 : 1;
       if (this.whirlwindTicks < expectedTicks) {
         this.whirlwindTicks = expectedTicks;
-        this.applyAoEDamage(this.playerPos, 4.1, 34 + this.level * 5, 5.5, 'physical');
+        this.applyAoEDamage(
+          this.playerPos,
+          4.1,
+          30 + this.level * 5 + Math.round(this.combatBonuses.attack * 0.85),
+          5.5,
+          'physical',
+        );
       }
     } else {
       // Smoothly return torso/arms to idle or run posture
@@ -1119,9 +1352,12 @@ export class ArpgEngine {
   private executeSwordComboHit(step: number) {
     const reach = step === 3 ? 3.45 : 2.95;
     const minCos = step === 3 ? 0.05 : -0.1; // wide frontal arc
-    const baseDmg = step === 3 ? 46 : step === 2 ? 29 : 24;
-    const scaledBase = baseDmg + (this.level - 1) * 5;
-    const critChance = step === 3 ? 0.42 : 0.2;
+    const baseDmg = step === 3 ? 40 : step === 2 ? 25 : 20;
+    const scaledBase = baseDmg + (this.level - 1) * 5 + this.combatBonuses.attack;
+    const critChance = Math.min(
+      0.85,
+      (step === 3 ? 0.36 : 0.15) + this.combatBonuses.critChance / 100,
+    );
     const knockbackForce = step === 3 ? 10.5 : 5.2;
 
     const fwdX = Math.sin(this.playerYaw);
@@ -1174,6 +1410,9 @@ export class ArpgEngine {
     knockback: number,
     kind: 'physical' | 'spirit',
   ) {
+    const effectiveBase = baseDmg + Math.round(this.combatBonuses.attack * 0.9);
+    const critChance = Math.min(0.85, 0.22 + this.combatBonuses.critChance / 100);
+
     for (const enemy of this.enemies) {
       if (enemy.dead) continue;
       const dx = enemy.rig.root.position.x - center.x;
@@ -1181,8 +1420,8 @@ export class ArpgEngine {
       const dist = Math.hypot(dx, dz);
       if (dist <= radius + enemy.radius) {
         const invDist = dist > 0.001 ? 1 / dist : 1;
-        const isCrit = Math.random() < 0.28;
-        const dmg = Math.round(baseDmg * (0.9 + Math.random() * 0.22) * (isCrit ? 1.65 : 1));
+        const isCrit = Math.random() < critChance;
+        const dmg = Math.round(effectiveBase * (0.9 + Math.random() * 0.22) * (isCrit ? 1.65 : 1));
         this.damageEnemy(enemy, dmg, isCrit, dx * invDist, dz * invDist, knockback, kind);
       }
     }
@@ -1190,8 +1429,8 @@ export class ArpgEngine {
     if (!this.stoneDead) {
       const dist = Math.hypot(this.stonePos.x - center.x, this.stonePos.z - center.z);
       if (dist <= radius + 1.85) {
-        const isCrit = Math.random() < 0.28;
-        const dmg = Math.round(baseDmg * (0.9 + Math.random() * 0.22) * (isCrit ? 1.65 : 1));
+        const isCrit = Math.random() < critChance;
+        const dmg = Math.round(effectiveBase * (0.9 + Math.random() * 0.22) * (isCrit ? 1.65 : 1));
         this.damageSpiritStone(dmg, isCrit, kind);
       }
     }
@@ -1241,6 +1480,7 @@ export class ArpgEngine {
       enemy.rig.root.visible = false;
       this.enemiesDefeated += 1;
       this.grantXp(enemy.xpReward);
+      this.spawnMonsterLoot(enemy.kind, enemy.rig.root.position);
       this.spawnBurstParticles(
         _vec3A.copy(enemy.rig.root.position).setY(0.9),
         0xbe123c,
@@ -1301,6 +1541,7 @@ export class ArpgEngine {
         11.0,
         0.85,
       );
+      this.spawnMonsterLoot('stone', this.stonePos);
       this.grantXp(185);
     }
   }
@@ -1311,7 +1552,8 @@ export class ArpgEngine {
       this.xp -= this.maxXp;
       this.level += 1;
       this.maxXp = Math.round(this.maxXp * 1.45);
-      this.maxHp += 35;
+      this.baseMaxHp += 35;
+      this.maxHp = this.baseMaxHp + this.combatBonuses.maxHp;
       this.maxMp += 15;
       this.hp = this.maxHp;
       this.mp = this.maxMp;
@@ -1479,13 +1721,16 @@ export class ArpgEngine {
   private applyDamageToPlayer(rawDamage: number) {
     if (this.dashTimer > 0 || this.deadRespawnTimer > 0) return; // i-frames during dash
 
-    this.hp = Math.max(0, this.hp - rawDamage);
+    const mitigation = this.combatBonuses.defense * 0.45;
+    const finalDamage = Math.max(2, Math.round(rawDamage - mitigation));
+
+    this.hp = Math.max(0, this.hp - finalDamage);
     this.cameraShake = Math.max(this.cameraShake, 0.25);
     this.audio.playHit(false, false);
 
     this.emitDamageNumber(
       _vec3A.copy(this.playerPos).setY(2.1),
-      rawDamage,
+      finalDamage,
       false,
       'incoming',
     );
@@ -1500,6 +1745,192 @@ export class ArpgEngine {
         6.0,
         0.6,
       );
+    }
+  }
+
+  private spawnMonsterLoot(source: 'wolf' | 'oni' | 'stone', origin: THREE.Vector3) {
+    // 1. Gold coin drop(s)
+    const coinBundles = source === 'stone' ? 3 : 1;
+    for (let i = 0; i < coinBundles; i++) {
+      const goldAmount =
+        source === 'stone'
+          ? 35 + Math.floor(Math.random() * 25)
+          : source === 'oni'
+            ? 30 + Math.floor(Math.random() * 28)
+            : 14 + Math.floor(Math.random() * 18);
+      this.spawnSingleLootDrop('gold', origin, { amount: goldAmount });
+    }
+
+    // 2. Upgrade Stone drops
+    const stoneChance = source === 'stone' ? 1.0 : source === 'oni' ? 0.65 : 0.45;
+    if (Math.random() <= stoneChance) {
+      const count = source === 'stone' ? 2 : 1;
+      this.spawnSingleLootDrop('upgrade_stone', origin, { amount: count });
+    }
+
+    // 3. Equipment drop(s)
+    if (source === 'stone') {
+      const itemCount = 2;
+      for (let i = 0; i < itemCount; i++) {
+        this.spawnSingleLootDrop('equipment', origin, { item: rollEquipmentDrop('stone') });
+      }
+    } else {
+      const eqChance = source === 'oni' ? 0.78 : 0.58;
+      if (Math.random() <= eqChance) {
+        this.spawnSingleLootDrop('equipment', origin, { item: rollEquipmentDrop(source) });
+      }
+    }
+  }
+
+  private spawnSingleLootDrop(
+    kind: 'gold' | 'upgrade_stone' | 'equipment',
+    origin: THREE.Vector3,
+    data: { amount?: number; item?: InventoryItem },
+  ) {
+    // Cap total ground drops to keep scene clean
+    if (this.lootDrops.length >= 28) {
+      const oldest = this.lootDrops.shift();
+      if (oldest) this.removeLootDropMesh(oldest);
+    }
+
+    const colorHex =
+      kind === 'gold'
+        ? 0xfbbf24
+        : kind === 'upgrade_stone'
+          ? 0x22d3ee
+          : RARITY_CONFIG[data.item!.rarity].colorHex;
+
+    const rig = createLootDropRig(kind, colorHex);
+    const angle = Math.random() * Math.PI * 2;
+    const radialSpeed = 2.4 + Math.random() * 2.6;
+    const pos = new THREE.Vector3(origin.x, 0.25, origin.z);
+    const vel = new THREE.Vector3(
+      Math.cos(angle) * radialSpeed,
+      5.5 + Math.random() * 2.2,
+      Math.sin(angle) * radialSpeed,
+    );
+
+    rig.root.position.copy(pos);
+    this.scene.add(rig.root);
+
+    this.lootDrops.push({
+      id: `loot_${this.lootIdSeq++}`,
+      kind,
+      rig,
+      pos,
+      vel,
+      amount: data.amount,
+      item: data.item,
+      age: 0,
+    });
+  }
+
+  private tryCollectLootAtIndex(idx: number): boolean {
+    const drop = this.lootDrops[idx];
+    if (!drop) return false;
+
+    const accepted = this.callbacks.onLootPickup({
+      kind: drop.kind,
+      amount: drop.amount,
+      item: drop.item,
+    });
+
+    if (!accepted) {
+      return false;
+    }
+
+    if (drop.kind === 'gold') {
+      this.audio.playCoinPickup();
+    } else {
+      this.audio.playItemPickup();
+      this.spawnBurstParticles(
+        _vec3A.copy(drop.pos).setY(0.6),
+        drop.kind === 'upgrade_stone' ? 0x22d3ee : RARITY_CONFIG[drop.item!.rarity].colorHex,
+        10,
+        4.0,
+        0.35,
+      );
+    }
+
+    this.removeLootDropMesh(drop);
+    this.lootDrops.splice(idx, 1);
+    return true;
+  }
+
+  private removeLootDropMesh(drop: LootDropEntity) {
+    this.scene.remove(drop.rig.root);
+    drop.rig.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
+  }
+
+  private updateLootDrops(dt: number, elapsed: number) {
+    let closestNonGold: LootDropEntity | null = null;
+    let closestDistSq = 3.8 * 3.8;
+
+    for (let i = this.lootDrops.length - 1; i >= 0; i--) {
+      const drop = this.lootDrops[i];
+      drop.age += dt;
+
+      // Bounce arc physics onto terrain
+      if (drop.pos.y > 0.02 || drop.vel.y > 0) {
+        drop.vel.y -= 18 * dt;
+        drop.pos.x += drop.vel.x * dt;
+        drop.pos.y += drop.vel.y * dt;
+        drop.pos.z += drop.vel.z * dt;
+        if (drop.pos.y <= 0.02) {
+          drop.pos.y = 0.02;
+          if (Math.abs(drop.vel.y) > 1.8) {
+            drop.vel.y *= -0.35;
+            drop.vel.x *= 0.45;
+            drop.vel.z *= 0.45;
+          } else {
+            drop.vel.set(0, 0, 0);
+          }
+        }
+      }
+
+      drop.rig.root.position.copy(drop.pos);
+      const bob = Math.sin(elapsed * 3.6 + i) * 0.1;
+      drop.rig.orbMesh.position.y = (drop.kind === 'gold' ? 0.32 : 0.5) + bob;
+      drop.rig.orbMesh.rotation.y = elapsed * (drop.kind === 'gold' ? 3.8 : 2.1);
+
+      const dx = drop.pos.x - this.playerPos.x;
+      const dz = drop.pos.z - this.playerPos.z;
+      const dSq = dx * dx + dz * dz;
+
+      // Auto-pickup Gold when walking close
+      if (drop.kind === 'gold' && drop.age > 0.25 && dSq < 2.8 * 2.8) {
+        this.tryCollectLootAtIndex(i);
+        continue;
+      }
+
+      if (drop.kind !== 'gold' && dSq < closestDistSq) {
+        closestDistSq = dSq;
+        closestNonGold = drop;
+      }
+    }
+
+    if (closestNonGold) {
+      _projVec.set(closestNonGold.pos.x, 1.1, closestNonGold.pos.z).project(this.camera);
+      this.nearbyLoot = {
+        id: closestNonGold.id,
+        kind: closestNonGold.kind as 'equipment' | 'upgrade_stone',
+        item: closestNonGold.item,
+        amount: closestNonGold.amount,
+        screenX: THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 12, 88),
+        screenY: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 16, 78),
+      };
+    } else {
+      this.nearbyLoot = null;
     }
   }
 
@@ -1812,6 +2243,8 @@ export class ArpgEngine {
       level: this.level,
       comboStep: this.comboResetTimer > 0 ? this.comboStep : 0,
       inSafeZone: this.playerPos.length() < SAFE_ZONE_RADIUS,
+      nearBlacksmith: this.nearBlacksmith,
+      nearbyLoot: this.nearbyLoot,
       stonesDestroyed: this.stonesDestroyed,
       enemiesDefeated: this.enemiesDefeated,
       cooldowns: {

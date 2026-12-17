@@ -13,6 +13,9 @@ export interface WarriorRig {
   capePivot: THREE.Group;
   swordPivot: THREE.Group;
   swordGlowMesh: THREE.Mesh;
+  swordGlowMat: THREE.MeshStandardMaterial;
+  swordAuraMesh: THREE.Mesh;
+  swordAuraMat: THREE.MeshBasicMaterial;
 }
 
 export interface TorchRig {
@@ -310,13 +313,28 @@ export function createWarriorRig(textures: ProceduralTextureSet): WarriorRig {
   const swordGlowMat = new THREE.MeshStandardMaterial({
     color: 0xff6b3d,
     emissive: 0xff451a,
-    emissiveIntensity: 2.6,
+    emissiveIntensity: 2.4,
     roughness: 0.2,
   });
-  const swordGlowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 1.1, 0.034), swordGlowMat);
+  const swordGlowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.12, 0.036), swordGlowMat);
   swordGlowMesh.position.y = 0.72;
   swordGlowMesh.layers.enable(BLOOM_LAYER);
   swordPivot.add(swordGlowMesh);
+
+  // Translucent Outer Blade Aura for +7 / +8 / +9 Upgrade Tiers (Selective Bloom)
+  const swordAuraMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const swordAuraMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 1.32, 8, 1, true), swordAuraMat);
+  swordAuraMesh.position.y = 0.76;
+  swordAuraMesh.visible = false;
+  swordAuraMesh.layers.enable(BLOOM_LAYER);
+  swordPivot.add(swordAuraMesh);
 
   return {
     root,
@@ -328,6 +346,9 @@ export function createWarriorRig(textures: ProceduralTextureSet): WarriorRig {
     capePivot,
     swordPivot,
     swordGlowMesh,
+    swordGlowMat,
+    swordAuraMesh,
+    swordAuraMat,
   };
 }
 
@@ -772,6 +793,19 @@ export function createVillageSquare(textures: ProceduralTextureSet): VillageBuil
   npcLantern.layers.enable(BLOOM_LAYER);
   npcSilhouette.add(npcLantern);
 
+  // Overhead Glowing Forge Marker so player recognizes interactable Blacksmith
+  const forgeBeacon = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.16, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 3.2,
+    }),
+  );
+  forgeBeacon.position.set(0, 2.45, 0);
+  forgeBeacon.layers.enable(BLOOM_LAYER);
+  npcSilhouette.add(forgeBeacon);
+
   group.add(npcSilhouette);
   colliders.push({ x: -4.1, z: 1.65, r: 0.65 });
 
@@ -1119,3 +1153,73 @@ export function createCursedOniRig(textures: ProceduralTextureSet): EnemyRig {
     hitFlashMeshes: [torso, head],
   };
 }
+
+export interface LootDropRig {
+  root: THREE.Group;
+  orbMesh: THREE.Mesh;
+  beamMesh: THREE.Mesh | null;
+}
+
+/**
+ * 3D Loot Drop: Spinning Gold Coin, Upgrade Stone Crystal, or Glowing Rarity Orb with vertical beam.
+ */
+export function createLootDropRig(
+  kind: 'gold' | 'upgrade_stone' | 'equipment',
+  colorHex: number,
+): LootDropRig {
+  const root = new THREE.Group();
+
+  if (kind === 'gold') {
+    const coinMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 1.9,
+      metalness: 0.85,
+      roughness: 0.2,
+    });
+    const orbMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 12), coinMat);
+    orbMesh.rotation.x = Math.PI / 2;
+    orbMesh.position.y = 0.35;
+    orbMesh.layers.enable(BLOOM_LAYER);
+    root.add(orbMesh);
+    return { root, orbMesh, beamMesh: null };
+  }
+
+  const orbMat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    emissive: colorHex,
+    emissiveIntensity: kind === 'upgrade_stone' ? 3.2 : 2.8,
+    metalness: 0.4,
+    roughness: 0.2,
+  });
+
+  const geo =
+    kind === 'upgrade_stone'
+      ? new THREE.OctahedronGeometry(0.26, 0)
+      : new THREE.IcosahedronGeometry(0.28, 0);
+
+  const orbMesh = new THREE.Mesh(geo, orbMat);
+  orbMesh.position.y = 0.48;
+  orbMesh.layers.enable(BLOOM_LAYER);
+  root.add(orbMesh);
+
+  // Subtle vertical rarity light beam
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: kind === 'upgrade_stone' ? 0.32 : 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beamMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.26, kind === 'upgrade_stone' ? 3.2 : 4.8, 10, 1, true),
+    beamMat,
+  );
+  beamMesh.position.y = kind === 'upgrade_stone' ? 1.6 : 2.4;
+  beamMesh.layers.enable(BLOOM_LAYER);
+  root.add(beamMesh);
+
+  return { root, orbMesh, beamMesh };
+}
+

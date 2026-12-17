@@ -202,6 +202,108 @@ export class ProceduralAudioEngine {
     });
   }
 
+  public playCoinPickup() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [987.77, 1318.51].forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.08, now + idx * 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.14);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + idx * 0.045);
+      osc.stop(now + idx * 0.045 + 0.15);
+    });
+  }
+
+  public playItemPickup() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.09, now + idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.18);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + idx * 0.04);
+      osc.stop(now + idx * 0.04 + 0.19);
+    });
+  }
+
+  public playUpgradeSuccess() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // Anvil strike
+    const clang = this.ctx.createOscillator();
+    clang.type = 'triangle';
+    clang.frequency.setValueAtTime(880, now);
+    clang.frequency.exponentialRampToValueAtTime(440, now + 0.18);
+    const cGain = this.ctx.createGain();
+    cGain.gain.setValueAtTime(0.2, now);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    clang.connect(cGain);
+    cGain.connect(this.ctx.destination);
+    clang.start(now);
+    clang.stop(now + 0.23);
+
+    // Triumph fanfare
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + 0.1 + idx * 0.075);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now + 0.1 + idx * 0.075);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.12 + idx * 0.075);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55 + idx * 0.075);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + 0.1 + idx * 0.075);
+      osc.stop(now + 0.57 + idx * 0.075);
+    });
+  }
+
+  public playUpgradeFail() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [220, 164.81].forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + idx * 0.11 + 0.2);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 520;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.13, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.24);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.25);
+    });
+  }
+
   public dispose() {
     if (this.ctx) {
       void this.ctx.close();

@@ -1,3 +1,5 @@
+import { InventoryItem } from './gameData';
+
 export type GraphicsQuality = 'balanced' | 'high';
 export type ControlPreference = 'auto' | 'pc' | 'touch';
 
@@ -27,6 +29,30 @@ export interface FloatingDamageEvent {
   kind: 'physical' | 'spirit' | 'incoming' | 'heal';
 }
 
+export interface NearbyLootInfo {
+  id: string;
+  kind: 'equipment' | 'upgrade_stone';
+  item?: InventoryItem;
+  amount?: number;
+  screenX: number;
+  screenY: number;
+}
+
+export interface LootNotification {
+  id: number;
+  kind: 'gold' | 'upgrade_stone' | 'equipment' | 'bag_full';
+  amount?: number;
+  item?: InventoryItem;
+}
+
+export interface CombatBonuses {
+  attack: number;
+  defense: number;
+  maxHp: number;
+  critChance: number; // percentage points
+  weaponPlusLevel: number;
+}
+
 export interface PlayerHudSnapshot {
   hp: number;
   maxHp: number;
@@ -37,6 +63,8 @@ export interface PlayerHudSnapshot {
   level: number;
   comboStep: number;
   inSafeZone: boolean;
+  nearBlacksmith: boolean;
+  nearbyLoot: NearbyLootInfo | null;
   stonesDestroyed: number;
   enemiesDefeated: number;
   cooldowns: SkillCooldownState;
