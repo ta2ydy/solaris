@@ -223,34 +223,34 @@ export default function GameHud({
       </div>
 
       {/* TOP ROW: Status Frame (Top-Left) | Target Bar (Top-Center) | System Controls (Top-Right) */}
-      <div className="relative z-10 flex items-start justify-between gap-2 sm:gap-3">
+      <div className="relative z-10 flex items-start justify-between gap-1.5 sm:gap-3">
         {/* Top-Left: Hero HP / MP / Level + Gold & Stones */}
         <div
           className={`pointer-events-auto bg-[#0b0f18]/88 border border-amber-500/25 rounded-lg shadow-[0_10px_30px_rgba(0,0,0,0.65)] shrink-0 ${
             isTouchActive
-              ? 'px-2.5 py-1.5 w-48 sm:w-56 md:w-64'
-              : 'px-3.5 py-2.5 w-60 sm:w-72'
+              ? 'px-2 py-1.5 w-[150px] sm:px-2.5 sm:w-56 md:w-64'
+              : 'px-2.5 py-2 w-[166px] sm:px-3.5 sm:py-2.5 sm:w-64 md:w-72'
           }`}
         >
-          <div className={`flex items-center justify-between gap-2 ${isTouchActive ? 'mb-1.5' : 'mb-2'}`}>
-            <div className="flex items-center gap-2 min-w-0">
+          <div className={`flex items-center justify-between gap-1.5 sm:gap-2 ${isTouchActive ? 'mb-1 sm:mb-1.5' : 'mb-1.5 sm:mb-2'}`}>
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <div
                 className={`shrink-0 rounded-md bg-gradient-to-b from-amber-500/25 to-amber-900/35 border border-amber-400/50 flex flex-col items-center justify-center ${
-                  isTouchActive ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-9 h-9'
+                  isTouchActive ? 'w-6 h-6 sm:w-8 sm:h-8' : 'w-7 h-7 sm:w-9 sm:h-9'
                 }`}
               >
-                <span className="text-[9px] leading-none text-amber-200/80 font-medium">
+                <span className="text-[8px] sm:text-[9px] leading-none text-amber-200/80 font-medium">
                   {t.levelShort}
                 </span>
-                <span className="text-xs sm:text-sm leading-tight font-display font-bold text-amber-300 tabular-nums">
+                <span className="text-[11px] sm:text-sm leading-tight font-display font-bold text-amber-300 tabular-nums">
                   {hud.level}
                 </span>
               </div>
               <div className="min-w-0">
-                <div className="font-display text-xs sm:text-sm font-semibold text-slate-100 truncate tracking-wide">
+                <div className="font-display text-[11px] sm:text-sm font-semibold text-slate-100 truncate tracking-wide">
                   {t.heroName}
                 </div>
-                <div className="text-[10px] sm:text-[11px] text-slate-400 truncate flex items-center gap-1">
+                <div className="text-[9px] sm:text-[11px] text-slate-400 truncate flex items-center gap-1">
                   <span className="hidden md:inline">{t.heroClass}</span>
                   <span className="hidden md:inline" aria-hidden="true">·</span>
                   <span className={hud.inSafeZone ? 'text-amber-300/90' : 'text-rose-300/85'}>
@@ -261,7 +261,7 @@ export default function GameHud({
             </div>
           </div>
 
-          <div className={isTouchActive ? 'space-y-1' : 'space-y-1.5'}>
+          <div className={isTouchActive ? 'space-y-1' : 'space-y-1 sm:space-y-1.5'}>
             {/* HP Bar */}
             <div className="relative h-3 sm:h-3.5 rounded-sm bg-slate-950/90 border border-white/10 overflow-hidden">
               <div
@@ -364,15 +364,15 @@ export default function GameHud({
         </div>
 
         {/* Top-Right: Bag, Graphics, Control Mode, TR/EN, Sound, Fullscreen */}
-        <div className="flex flex-col items-end gap-1.5 shrink-0">
-          <div className="pointer-events-auto flex flex-nowrap items-center justify-end gap-1 sm:gap-1.5">
+        <div className="flex flex-col items-end gap-1.5 min-w-0 shrink">
+          <div className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-end gap-1 sm:gap-1.5 max-w-[186px] sm:max-w-none">
             {/* Inventory / Bag Button */}
             <button
               type="button"
               onClick={onOpenInventory}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-amber-500/40 text-[11px] sm:text-xs font-semibold text-amber-200 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-amber-500/40 text-[10px] sm:text-xs font-semibold text-amber-200 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Backpack className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+              <Backpack className="w-3 h-3 sm:w-4 sm:h-4 text-amber-300" />
               <span className="tabular-nums">{bagCount}/20</span>
               {!isTouchActive && (
                 <span className="hidden lg:inline text-[10px] text-slate-400">[I]</span>
@@ -383,10 +383,10 @@ export default function GameHud({
             <button
               type="button"
               onClick={onToggleQuality}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-[11px] sm:text-xs font-medium text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-[10px] sm:text-xs font-medium text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title={t.qualityLabel}
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
               <span className="hidden lg:inline text-slate-400">{t.qualityLabel}:</span>
               <span className="text-amber-200">
                 {quality === 'high' ? t.qualityHigh : t.qualityBalanced}
@@ -397,15 +397,15 @@ export default function GameHud({
             <button
               type="button"
               onClick={onCycleControls}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-[11px] sm:text-xs font-medium text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-[10px] sm:text-xs font-medium text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title={controlLabel}
             >
               {controlPref === 'touch' ? (
-                <Smartphone className="w-3.5 h-3.5 text-sky-400" />
+                <Smartphone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-400" />
               ) : controlPref === 'pc' ? (
-                <Monitor className="w-3.5 h-3.5 text-amber-400" />
+                <Monitor className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
               ) : (
-                <Gamepad2 className="w-3.5 h-3.5 text-emerald-400" />
+                <Gamepad2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" />
               )}
               <span className="hidden md:inline">{controlLabel}</span>
             </button>
@@ -414,7 +414,7 @@ export default function GameHud({
             <button
               type="button"
               onClick={onToggleLanguage}
-              className="h-8 sm:h-9 px-2 sm:px-3 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-amber-500/35 text-[11px] sm:text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-7 sm:h-9 px-1.5 sm:px-3 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-amber-500/35 text-[10px] sm:text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {lang === 'en' ? 'TR / EN' : 'EN / TR'}
             </button>
@@ -423,14 +423,14 @@ export default function GameHud({
             <button
               type="button"
               onClick={onToggleMute}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              className="h-7 w-7 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               aria-label={isMuted ? t.soundOff : t.soundOn}
               title={isMuted ? t.soundOff : t.soundOn}
             >
               {isMuted ? (
-                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400" />
+                <VolumeX className="w-3 h-3 sm:w-4 sm:h-4 text-rose-400" />
               ) : (
-                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+                <Volume2 className="w-3 h-3 sm:w-4 sm:h-4 text-amber-300" />
               )}
             </button>
 
@@ -438,44 +438,44 @@ export default function GameHud({
             <button
               type="button"
               onClick={onToggleFullscreen}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              className="h-7 w-7 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               aria-label={isFullscreen ? t.fullscreenExit : t.fullscreenEnter}
               title={isFullscreen ? t.fullscreenExit : t.fullscreenEnter}
             >
               {isFullscreen ? (
-                <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+                <Minimize2 className="w-3 h-3 sm:w-4 sm:h-4 text-amber-300" />
               ) : (
-                <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-200" />
+                <Maximize2 className="w-3 h-3 sm:w-4 sm:h-4 text-slate-200" />
               )}
             </button>
 
-            {/* Feedback Button (shown in top bar on touch so bottom-left joystick stays clear) */}
-            {isTouchActive && (
-              <button
-                type="button"
-                onClick={onOpenFeedback}
-                className="h-8 w-8 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                aria-label={t.feedbackBtn}
-                title={t.feedbackBtn}
-              >
-                <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
-              </button>
-            )}
+            {/* Feedback Button (top bar on touch and narrow screens so bottom area stays clear) */}
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className={`h-7 w-7 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                isTouchActive ? 'flex' : 'flex md:hidden'
+              }`}
+              aria-label={t.feedbackBtn}
+              title={t.feedbackBtn}
+            >
+              <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4 text-amber-300" />
+            </button>
 
             {/* Settings / Reset Progress Button */}
             <button
               type="button"
               onClick={onOpenSettings}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              className="h-7 w-7 sm:h-9 sm:w-9 rounded-md bg-[#0b0f18]/88 hover:bg-[#131a29] border border-slate-500/30 text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               aria-label={t.settingsTitle}
               title={t.settingsTitle}
             >
-              <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-200" />
+              <Settings className="w-3 h-3 sm:w-4 sm:h-4 text-slate-200" />
             </button>
           </div>
 
           {/* Crisp Floating Loot Pickup Notifications */}
-          <div className="flex flex-col items-end gap-1 max-w-[210px] sm:max-w-xs">
+          <div className="flex flex-col items-end gap-1 max-w-[175px] sm:max-w-xs">
             <AnimatePresence>
               {lootNotifications.map((n) => (
                 <motion.div
@@ -559,16 +559,16 @@ export default function GameHud({
 
       {/* BOTTOM AREA: Contextual Prompts + PC Hotbar or Mobile Virtual Joystick + Action Buttons */}
       {isTouchActive ? (
-        <div className="relative z-10 flex items-end justify-between w-full pb-0.5 px-0.5 sm:pb-1 sm:px-1">
+        <div className="relative z-10 flex items-end justify-between w-full pb-2 px-1 sm:pb-1 sm:px-1 gap-2">
           {/* Left Virtual Joystick */}
-          <div className="pb-0.5 pl-0.5">
+          <div className="pb-0.5 pl-0.5 shrink-0">
             <VirtualJoystick onChange={onJoystickMove} />
           </div>
 
           {/* Right Touch Action Buttons + Contextual Pickup/Blacksmith */}
-          <div className="pointer-events-auto relative flex flex-col items-end gap-1.5 sm:gap-2 pr-0.5 pb-0.5">
+          <div className="pointer-events-auto relative flex flex-col items-end gap-1.5 sm:gap-2 pr-0.5 pb-0.5 shrink-0">
             {(hud.nearBlacksmith || hud.nearbyLoot) && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 {hud.nearbyLoot && (
                   <button
                     type="button"
@@ -577,7 +577,7 @@ export default function GameHud({
                       onPickupLoot();
                     }}
                     style={{ touchAction: 'none' }}
-                    className="px-3 py-1.5 rounded-full bg-sky-900/92 border border-sky-400/70 text-sky-100 text-[11px] sm:text-xs font-semibold flex items-center gap-1 shadow-lg active:scale-95 cursor-pointer"
+                    className="px-2.5 sm:px-3 py-1.5 rounded-full bg-sky-900/92 border border-sky-400/70 text-sky-100 text-[11px] sm:text-xs font-semibold flex items-center gap-1 shadow-lg active:scale-95 whitespace-nowrap cursor-pointer"
                   >
                     <Hand className="w-3.5 h-3.5" />
                     {t.pickupBtn}
@@ -591,7 +591,7 @@ export default function GameHud({
                       onOpenBlacksmith();
                     }}
                     style={{ touchAction: 'none' }}
-                    className="px-3 py-1.5 rounded-full bg-amber-800/92 border border-amber-400/75 text-amber-100 text-[11px] sm:text-xs font-semibold flex items-center gap-1 shadow-lg active:scale-95 cursor-pointer"
+                    className="px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-800/92 border border-amber-400/75 text-amber-100 text-[11px] sm:text-xs font-semibold flex items-center gap-1 shadow-lg active:scale-95 whitespace-nowrap cursor-pointer"
                   >
                     <Hammer className="w-3.5 h-3.5" />
                     {t.blacksmithBtn}
@@ -651,12 +651,12 @@ export default function GameHud({
         </div>
       ) : (
         /* PC Bottom-Center Sleek Skill Bar + Contextual Blacksmith Prompt + Collapsible Hint */
-        <div className="relative z-10 flex flex-col items-center gap-2">
+        <div className="relative z-10 flex flex-col items-center gap-2 max-w-full">
           {hud.nearBlacksmith && (
             <button
               type="button"
               onClick={onOpenBlacksmith}
-              className="pointer-events-auto px-4 py-1.5 rounded-lg bg-amber-950/92 hover:bg-amber-900 border border-amber-400/65 text-amber-200 text-xs font-display font-semibold tracking-wide flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
+              className="pointer-events-auto px-3.5 sm:px-4 py-1.5 rounded-lg bg-amber-950/92 hover:bg-amber-900 border border-amber-400/65 text-amber-200 text-xs font-display font-semibold tracking-wide flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
             >
               <Hammer className="w-4 h-4 text-amber-300" />
               {t.blacksmithPromptPc}
@@ -664,7 +664,7 @@ export default function GameHud({
           )}
 
           {showHints && (
-            <div className="pointer-events-auto bg-[#0b0f18]/85 border border-slate-500/25 rounded-md px-3.5 py-1.5 text-[11px] text-slate-300 flex items-center gap-3">
+            <div className="pointer-events-auto max-w-full bg-[#0b0f18]/85 border border-slate-500/25 rounded-md px-2.5 sm:px-3.5 py-1.5 text-[10px] sm:text-[11px] text-slate-300 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
               <span>{t.controlsHintPc}</span>
               <button
                 type="button"
@@ -676,7 +676,7 @@ export default function GameHud({
             </div>
           )}
 
-          <div className="pointer-events-auto bg-[#0b0f18]/88 border border-amber-500/25 rounded-xl px-3 py-2 flex items-center gap-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]">
+          <div className="pointer-events-auto max-w-full bg-[#0b0f18]/88 border border-amber-500/25 rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]">
             <PcSkillSlot
               hotkey="LMB"
               label={hud.comboStep > 0 ? `${t.comboLabel} ${hud.comboStep}/3` : t.skillAttack}
@@ -725,11 +725,11 @@ export default function GameHud({
             )}
           </div>
 
-          {/* Discreet Corner Feedback Button on PC */}
+          {/* Discreet Corner Feedback Button on Desktop PC */}
           <button
             type="button"
             onClick={onOpenFeedback}
-            className="pointer-events-auto fixed bottom-3 left-3 h-8 px-2.5 rounded-md bg-[#0b0f18]/86 hover:bg-[#131a29] border border-slate-500/35 text-[11px] font-medium text-slate-200 flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer"
+            className="hidden md:flex pointer-events-auto fixed bottom-3 left-3 h-8 px-2.5 rounded-md bg-[#0b0f18]/86 hover:bg-[#131a29] border border-slate-500/35 text-[11px] font-medium text-slate-200 items-center gap-1.5 shadow-lg transition-colors cursor-pointer"
           >
             <MessageSquare className="w-3.5 h-3.5 text-amber-300" />
             <span>{t.feedbackBtn}</span>
@@ -771,7 +771,7 @@ function PcSkillSlot({
     <button
       type="button"
       onClick={onClick}
-      className={`relative overflow-hidden min-w-[82px] px-3 py-1.5 rounded-lg bg-[#111726] border ${borderMap} flex flex-col items-center gap-0.5 transition-colors cursor-pointer`}
+      className={`relative overflow-hidden min-w-[66px] sm:min-w-[82px] px-2 sm:px-3 py-1.5 rounded-lg bg-[#111726] border ${borderMap} flex flex-col items-center gap-0.5 transition-colors cursor-pointer`}
     >
       {onCd && (
         <div

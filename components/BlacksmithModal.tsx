@@ -113,7 +113,7 @@ export default function BlacksmithModal({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-black/70 pointer-events-auto"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-6 bg-black/70 pointer-events-auto"
       onClick={onClose}
     >
       <motion.div
@@ -121,48 +121,63 @@ export default function BlacksmithModal({
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.16 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl bg-[#0b0f18]/96 border border-amber-500/45 shadow-[0_24px_64px_rgba(0,0,0,0.88)] p-4 sm:p-5 text-slate-100"
+        className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[#0b0f18]/96 border border-amber-500/45 shadow-[0_24px_64px_rgba(0,0,0,0.88)] p-3 sm:p-5 text-slate-100"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-950/80 border border-amber-400/50 flex items-center justify-center">
-              <Hammer className="w-5 h-5 text-amber-300" />
+        <div className="pb-3 border-b border-white/10">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-amber-950/80 border border-amber-400/50 flex items-center justify-center shrink-0">
+                <Hammer className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display text-base sm:text-lg font-bold text-amber-200 leading-tight truncate">
+                  {t.blacksmithTitle}
+                </h2>
+                <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-2 sm:line-clamp-none">
+                  {t.blacksmithSubtitle}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-display text-lg font-bold text-amber-200 leading-tight">
-                {t.blacksmithTitle}
-              </h2>
-              <p className="text-xs text-slate-400">{t.blacksmithSubtitle}</p>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="hidden sm:flex items-center gap-3 text-xs tabular-nums">
+                <span className="flex items-center gap-1 text-amber-300 font-semibold">
+                  <Coins className="w-4 h-4 text-amber-400" />
+                  {gold}
+                </span>
+                <span className="flex items-center gap-1 text-sky-300 font-semibold">
+                  <Gem className="w-4 h-4 text-sky-400" />
+                  {upgradeStones}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 cursor-pointer"
+                aria-label={t.closeBtn}
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-3 text-xs tabular-nums">
-              <span className="flex items-center gap-1 text-amber-300 font-semibold">
-                <Coins className="w-4 h-4 text-amber-400" />
-                {gold}
-              </span>
-              <span className="flex items-center gap-1 text-sky-300 font-semibold">
-                <Gem className="w-4 h-4 text-sky-400" />
-                {upgradeStones}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 cursor-pointer"
-              aria-label={t.closeBtn}
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <div className="flex sm:hidden items-center gap-4 text-xs tabular-nums mt-2 pt-2 border-t border-white/5">
+            <span className="flex items-center gap-1 text-amber-300 font-semibold">
+              <Coins className="w-3.5 h-3.5 text-amber-400" />
+              {gold} {t.goldLabel}
+            </span>
+            <span className="flex items-center gap-1 text-sky-300 font-semibold">
+              <Gem className="w-3.5 h-3.5 text-sky-400" />
+              {upgradeStones} {t.upgradeStoneLabel}
+            </span>
           </div>
         </div>
 
         {/* Body */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 mt-3 sm:mt-4">
           {/* Left: Selectable Gear List */}
-          <div className="md:col-span-5 flex flex-col gap-2 max-h-72 md:max-h-80 overflow-y-auto pr-1">
+          <div className="md:col-span-5 flex flex-col gap-2 max-h-44 sm:max-h-72 md:max-h-80 overflow-y-auto pr-1">
             <div className="text-xs font-semibold text-slate-300 mb-0.5">
               {t.selectUpgradeItem}
             </div>
@@ -292,14 +307,14 @@ export default function BlacksmithModal({
                   <div className="space-y-2.5 pt-2 border-t border-white/10">
                     {/* Optional Upgrade Helpers (Metin2 Scrolls & Future Shop/Ad Hook) */}
                     <div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-300 mb-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-300 mb-1.5">
                         <span className="font-semibold flex items-center gap-1">
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                           {t.boosterSectionTitle}
                         </span>
                         <span className="text-[10px] text-slate-400">{t.boosterFutureSlotHint}</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {(['blessing_scroll', 'blacksmith_manual'] as UpgradeBoosterId[]).map(
                           (bId) => {
                             const def = UPGRADE_BOOSTER_CATALOG[bId];

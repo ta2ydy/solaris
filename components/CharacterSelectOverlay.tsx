@@ -32,17 +32,17 @@ export default function CharacterSelectOverlay({
   const [notesOpen, setNotesOpen] = useState(false);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-between p-3 sm:p-6 bg-gradient-to-b from-[#070b14]/68 via-[#0a1220]/48 to-[#07090f]/75 overflow-y-auto">
+    <div className="fixed inset-0 z-40 flex flex-col justify-between gap-3 p-3 sm:p-6 bg-gradient-to-b from-[#070b14]/68 via-[#0a1220]/48 to-[#07090f]/75 overflow-y-auto">
       {/* Top Bar: Title, Feedback & TR / EN Switcher */}
-      <div className="flex items-center justify-between max-w-5xl w-full mx-auto gap-2">
-        <div className="font-display text-sm sm:text-base font-semibold text-amber-300/90 tracking-wider">
+      <div className="flex items-center justify-between max-w-5xl w-full mx-auto gap-2 shrink-0">
+        <div className="font-display text-sm sm:text-base font-semibold text-amber-300/90 tracking-wider truncate">
           {t.gameTitle}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenFeedback}
-            className="h-9 px-3 rounded-md bg-[#0b0f18]/90 hover:bg-[#131a29] border border-slate-500/40 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-md bg-[#0b0f18]/90 hover:bg-[#131a29] border border-slate-500/40 text-[11px] sm:text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
             <MessageSquare className="w-3.5 h-3.5 text-amber-300" />
             <span>{t.feedbackBtn}</span>
@@ -50,7 +50,7 @@ export default function CharacterSelectOverlay({
           <button
             type="button"
             onClick={onToggleLanguage}
-            className="h-9 px-3 rounded-md bg-[#0b0f18]/90 hover:bg-[#131a29] border border-amber-500/40 text-xs font-semibold text-amber-200 transition-colors cursor-pointer"
+            className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-md bg-[#0b0f18]/90 hover:bg-[#131a29] border border-amber-500/40 text-[11px] sm:text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer"
           >
             {lang === 'en' ? 'TR / EN' : 'EN / TR'}
           </button>
@@ -62,7 +62,7 @@ export default function CharacterSelectOverlay({
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="max-w-5xl w-full mx-auto my-auto py-3 flex flex-col items-center"
+        className="max-w-5xl w-full mx-auto my-2 sm:my-auto py-2 sm:py-3 flex flex-col items-center"
       >
         <h1 className="font-display text-2xl sm:text-4xl font-bold text-slate-100 text-center tracking-wide mb-1">
           {t.selectHeroTitle}

@@ -79,7 +79,7 @@ export default function InventoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-black/65 pointer-events-auto"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-6 bg-black/65 pointer-events-auto"
       onClick={onClose}
     >
       <motion.div
@@ -87,22 +87,22 @@ export default function InventoryModal({
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.16 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl bg-[#0b0f18]/96 border border-amber-500/35 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-4 sm:p-5 text-slate-100"
+        className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[#0b0f18]/96 border border-amber-500/35 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-3 sm:p-5 text-slate-100"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
-          <div className="flex items-center gap-4 flex-wrap">
-            <h2 className="font-display text-lg sm:text-xl font-bold text-amber-200 tracking-wide">
+        <div className="flex items-start sm:items-center justify-between gap-2 sm:gap-3 pb-3 border-b border-white/10">
+          <div className="flex items-center gap-x-4 gap-y-1 flex-wrap min-w-0">
+            <h2 className="font-display text-base sm:text-xl font-bold text-amber-200 tracking-wide">
               {t.inventoryTitle}
             </h2>
-            <div className="flex items-center gap-3 text-xs tabular-nums">
-              <span className="flex items-center gap-1.5 text-amber-300 font-semibold">
-                <Coins className="w-4 h-4 text-amber-400" />
+            <div className="flex items-center gap-2.5 sm:gap-3 text-xs tabular-nums">
+              <span className="flex items-center gap-1 text-amber-300 font-semibold">
+                <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
                 {gold} {t.goldLabel}
               </span>
               <span className="text-slate-600">·</span>
-              <span className="flex items-center gap-1.5 text-sky-300 font-semibold">
-                <Gem className="w-4 h-4 text-sky-400" />
+              <span className="flex items-center gap-1 text-sky-300 font-semibold">
+                <Gem className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-400" />
                 {upgradeStones} {t.upgradeStoneLabel}
               </span>
             </div>
@@ -111,7 +111,7 @@ export default function InventoryModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 cursor-pointer"
+            className="w-8 h-8 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 cursor-pointer"
             aria-label={t.closeBtn}
           >
             <X className="w-4 h-4" />
@@ -242,7 +242,7 @@ export default function InventoryModal({
           {/* Right: 4x5 Grid Bag (20 slots) */}
           <div className="md:col-span-7">
             <div className="text-xs font-semibold text-slate-300 mb-2">{t.bagTitle}</div>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
               {bag.map((item, idx) => {
                 const isSel = selected?.source === 'bag' && selected.index === idx;
                 const meta = item ? RARITY_CONFIG[item.rarity] : null;
@@ -320,7 +320,7 @@ export default function InventoryModal({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {selected?.source === 'bag' && (
                   <>
                     <button

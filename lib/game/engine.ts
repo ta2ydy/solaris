@@ -267,6 +267,8 @@ export class ArpgEngine {
   // Loop & lifecycle
   private clock = new THREE.Clock();
   private frameId = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private orientationTimeoutId = 0;
   private disposed = false;
   private hudSyncAccum = 0;
   private dmgIdCounter = 1;
@@ -364,6 +366,7 @@ export class ArpgEngine {
     this.scene.fog = new THREE.FogExp2(0xcde2ed, 0.0115);
 
     this.camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 190);
+    this.applyCameraProjection(width, height);
     this.camera.position.copy(this.cameraPos);
     this.camera.lookAt(this.cameraLookAt);
 
@@ -1190,35 +1193,64 @@ export class ArpgEngine {
 
   private bindEvents() {
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onOrientationChange);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
     this.renderer.domElement.addEventListener('wheel', this.onWheel, { passive: true });
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.onResize();
+      });
+      this.resizeObserver.observe(this.container);
+    }
   }
 
   private unbindEvents() {
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onOrientationChange);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
     this.renderer.domElement.removeEventListener('wheel', this.onWheel);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    clearTimeout(this.orientationTimeoutId);
   }
 
   private onContextLost = (e: Event) => {
     e.preventDefault();
   };
 
+  private applyCameraProjection(width: number, height: number) {
+    const aspect = Math.max(0.3, width / Math.max(1, height));
+    this.camera.aspect = aspect;
+    // Widen vertical FOV gently on tall portrait viewports so side threats remain visible
+    this.camera.fov =
+      aspect < 1 ? THREE.MathUtils.clamp(46 / Math.pow(aspect, 0.36), 46, 66) : 46;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private onOrientationChange = () => {
+    this.onResize();
+    clearTimeout(this.orientationTimeoutId);
+    this.orientationTimeoutId = window.setTimeout(() => {
+      this.onResize();
+    }, 90);
+  };
+
   private onResize = () => {
     if (this.disposed) return;
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
+    if (width <= 0 || height <= 0) return;
 
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.applyCameraProjection(width, height);
 
     this.renderer.setSize(width, height);
     this.applyQualityPixelRatio();
@@ -2759,9 +2791,15 @@ export class ArpgEngine {
   private updateCamera(dt: number) {
     this.cameraZoom = THREE.MathUtils.damp(this.cameraZoom, this.targetCameraZoom, 8, dt);
 
+    // Pull camera slightly further back on tall portrait screens for clear battlefield awareness
+    const portraitDistScale =
+      this.camera.aspect < 1
+        ? THREE.MathUtils.clamp(1 + (1 - this.camera.aspect) * 0.28, 1.0, 1.18)
+        : 1.0;
+
     // Sweet-spot ARPG angled view between isometric and over-the-shoulder
-    const offsetY = 10.6 * this.cameraZoom;
-    const offsetZ = 10.4 * this.cameraZoom;
+    const offsetY = 10.6 * this.cameraZoom * portraitDistScale;
+    const offsetZ = 10.4 * this.cameraZoom * portraitDistScale;
 
     _vec3A.set(this.playerPos.x, this.playerPos.y + offsetY, this.playerPos.z + offsetZ);
     this.cameraPos.x = THREE.MathUtils.damp(this.cameraPos.x, _vec3A.x, 7.5, dt);

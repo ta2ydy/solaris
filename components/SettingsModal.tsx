@@ -37,7 +37,7 @@ export default function SettingsModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.18 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl bg-[#0d121f] border border-amber-500/40 shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl bg-[#0d121f] border border-amber-500/40 shadow-[0_24px_60px_rgba(0,0,0,0.85)] flex flex-col"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#090d16]">
           <div className="flex items-center gap-2 min-w-0">

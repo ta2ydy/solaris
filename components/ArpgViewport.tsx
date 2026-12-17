@@ -8,7 +8,6 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { RotateCw, Smartphone } from 'lucide-react';
 import { ArpgEngine } from '@/lib/game/engine';
 import {
   clearPlayerSave,
@@ -76,20 +75,6 @@ const getTouchSnapshot = () =>
   ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 const getTouchServerSnapshot = () => false;
 
-const subscribeViewport = (cb: () => void) => {
-  window.addEventListener('resize', cb);
-  window.addEventListener('orientationchange', cb);
-  return () => {
-    window.removeEventListener('resize', cb);
-    window.removeEventListener('orientationchange', cb);
-  };
-};
-const getPortraitMobileSnapshot = () =>
-  typeof window !== 'undefined' &&
-  getTouchSnapshot() &&
-  window.innerHeight > window.innerWidth;
-const getPortraitMobileServerSnapshot = () => false;
-
 const subscribeFullscreen = (cb: () => void) => {
   document.addEventListener('fullscreenchange', cb);
   return () => document.removeEventListener('fullscreenchange', cb);
@@ -131,11 +116,6 @@ function ArpgViewportSession() {
     emptySubscribe,
     getTouchSnapshot,
     getTouchServerSnapshot,
-  );
-  const isPortraitMobile = useSyncExternalStore(
-    subscribeViewport,
-    getPortraitMobileSnapshot,
-    getPortraitMobileServerSnapshot,
   );
   const isFullscreen = useSyncExternalStore(
     subscribeFullscreen,
@@ -343,12 +323,12 @@ function ArpgViewportSession() {
     engineRef.current?.setCombatBonuses(totalStats);
   }, [totalStats]);
 
-  // Pause movement/combat while any modal or Portrait Rotation lock is active
+  // Pause movement/combat while any modal is open
   useEffect(() => {
     engineRef.current?.setModalOpen(
-      inventoryOpen || blacksmithOpen || settingsOpen || feedbackOpen || isPortraitMobile,
+      inventoryOpen || blacksmithOpen || settingsOpen || feedbackOpen,
     );
-  }, [inventoryOpen, blacksmithOpen, settingsOpen, feedbackOpen, isPortraitMobile]);
+  }, [inventoryOpen, blacksmithOpen, settingsOpen, feedbackOpen]);
 
   // Escape key closes active modal or opens Settings/Pause menu
   useEffect(() => {
@@ -564,8 +544,6 @@ function ArpgViewportSession() {
     [bag],
   );
 
-  const t = translations[lang];
-
   return (
     <main className="relative w-screen h-dvh overflow-hidden bg-[#07090f]">
       {/* Dedicated WebGL Mount Container isolated from React HUD */}
@@ -685,30 +663,6 @@ function ArpgViewportSession() {
 
       {feedbackOpen && (
         <FeedbackModal lang={lang} onClose={() => setFeedbackOpen(false)} />
-      )}
-
-      {isPortraitMobile && (
-        <div className="fixed inset-0 z-50 bg-[#07090f]/96 flex flex-col items-center justify-center p-6 text-center">
-          <div className="max-w-xs w-full rounded-xl bg-[#0d121f] border border-amber-500/40 p-6 shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col items-center gap-4">
-            <div className="relative w-16 h-16 rounded-xl bg-amber-500/10 border border-amber-400/40 flex items-center justify-center">
-              <Smartphone className="w-8 h-8 text-amber-300 -rotate-90" />
-              <RotateCw className="w-4 h-4 text-amber-200 absolute -top-1.5 -right-1.5" />
-            </div>
-            <div className="font-display text-sm font-semibold tracking-wider text-amber-300/90">
-              {t.gameTitle}
-            </div>
-            <p className="text-sm font-medium text-slate-100 leading-relaxed">
-              {t.rotateDeviceNotice}
-            </p>
-            <button
-              type="button"
-              onClick={handleToggleLanguage}
-              className="mt-1 h-9 px-4 rounded-md bg-[#111726] hover:bg-[#192238] border border-amber-500/35 text-xs font-semibold text-amber-200 transition-colors cursor-pointer"
-            >
-              {lang === 'en' ? 'TR / EN' : 'EN / TR'}
-            </button>
-          </div>
-        </div>
       )}
     </main>
   );
