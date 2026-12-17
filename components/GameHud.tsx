@@ -157,6 +157,16 @@ export default function GameHud({
               <span className="text-sky-300 font-semibold">
                 +{hud.nearbyLoot.amount ?? 1} {t.upgradeStoneLabel}
               </span>
+            ) : hud.nearbyLoot.kind === 'booster' && hud.nearbyLoot.boosterId ? (
+              <span
+                className={`font-semibold ${
+                  hud.nearbyLoot.boosterId === 'blacksmith_manual'
+                    ? 'text-purple-300'
+                    : 'text-emerald-300'
+                }`}
+              >
+                +1 {t[`booster_${hud.nearbyLoot.boosterId}` as keyof TranslationStrings]}
+              </span>
             ) : hud.nearbyLoot.item ? (
               <span className={`font-semibold ${RARITY_CONFIG[hud.nearbyLoot.item.rarity].textClass}`}>
                 {t[hud.nearbyLoot.item.nameKey as keyof TranslationStrings]}
@@ -418,6 +428,17 @@ export default function GameHud({
                   {n.kind === 'upgrade_stone' && (
                     <span className="text-sky-300 tabular-nums">
                       +{n.amount} {t.pickedUpStone}
+                    </span>
+                  )}
+                  {n.kind === 'booster' && n.boosterId && (
+                    <span
+                      className={
+                        n.boosterId === 'blacksmith_manual'
+                          ? 'text-purple-300'
+                          : 'text-emerald-300'
+                      }
+                    >
+                      +1 {t[`booster_${n.boosterId}` as keyof TranslationStrings]} [{t.pickedUpBooster}]
                     </span>
                   )}
                   {n.kind === 'equipment' && n.item && (

@@ -12,10 +12,15 @@ import { RotateCw, Smartphone } from 'lucide-react';
 import { ArpgEngine } from '@/lib/game/engine';
 import {
   computeItemStats,
-  createItemInstance,
+  CosmeticAuraId,
   EquipmentSlot,
   InventoryItem,
+  loadPlayerSave,
+  PlayerSaveData,
+  resolveUpgradeAttempt,
+  savePlayerState,
   UPGRADE_TABLE,
+  UpgradeBoosterId,
 } from '@/lib/game/gameData';
 import {
   CombatBonuses,
@@ -89,10 +94,26 @@ const getFullscreenSnapshot = () =>
 const getFullscreenServerSnapshot = () => false;
 
 export default function ArpgViewport() {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+
+  if (!isClient) {
+    return <main className="relative w-screen h-dvh overflow-hidden bg-[#07090f]" />;
+  }
+
+  return <ArpgViewportSession />;
+}
+
+function ArpgViewportSession() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<ArpgEngine | null>(null);
   const lootNotifyIdRef = useRef(1);
   const feedbackIdRef = useRef(1);
+
+  const [initialSave] = useState<PlayerSaveData>(() => loadPlayerSave());
 
   const detectedTouch = useSyncExternalStore(
     emptySubscribe,
@@ -115,26 +136,25 @@ export default function ArpgViewport() {
   const [damageNumbers, setDamageNumbers] = useState<FloatingDamageEvent[]>([]);
   const [banner, setBanner] = useState<GameBannerEvent | null>(null);
   const [lootNotifications, setLootNotifications] = useState<LootNotification[]>([]);
-  const [lang, setLang] = useState<Language>('en');
+  const [lang, setLang] = useState<Language>(initialSave.lang);
   const [qualityOverride, setQualityOverride] = useState<GraphicsQuality | null>(null);
   const [controlPref, setControlPref] = useState<ControlPreference>('auto');
   const [isMuted, setIsMuted] = useState(false);
   const [showHints, setShowHints] = useState(true);
 
-  // Day 2 RPG State: Gold, Upgrade Stones, Equipped Gear, 4x5 Bag, Modals
-  const [gold, setGold] = useState(140);
-  const [upgradeStones, setUpgradeStones] = useState(3);
-  const [equipped, setEquipped] = useState<Record<EquipmentSlot, InventoryItem | null>>(() => ({
-    weapon: createItemInstance('ashwood_blade', 'common', 0),
-    armor: createItemInstance('ronin_garb', 'common', 0),
-    helmet: null,
-    ring: null,
-  }));
-  const [bag, setBag] = useState<Array<InventoryItem | null>>(() => {
-    const arr = Array<InventoryItem | null>(20).fill(null);
-    arr[0] = createItemInstance('iron_sword', 'uncommon', 2);
-    return arr;
-  });
+  // Metin2 PvP Persistent RPG State: Yang, Upgrade Stones, Boosters, Equipped Gear, 4x5 Bag, Aura
+  const [gold, setGold] = useState(initialSave.gold);
+  const [upgradeStones, setUpgradeStones] = useState(initialSave.upgradeStones);
+  const [boosters, setBoosters] = useState<Record<UpgradeBoosterId, number>>(
+    initialSave.boosters,
+  );
+  const [selectedBooster, setSelectedBooster] = useState<UpgradeBoosterId | null>(null);
+  const [equipped, setEquipped] = useState<Record<EquipmentSlot, InventoryItem | null>>(
+    initialSave.equipped,
+  );
+  const [bag, setBag] = useState<Array<InventoryItem | null>>(initialSave.bag);
+  const [auraStyle, setAuraStyle] = useState<CosmeticAuraId>(initialSave.auraStyle);
+
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [blacksmithOpen, setBlacksmithOpen] = useState(false);
   const [upgradeFeedback, setUpgradeFeedback] = useState<UpgradeResultFeedback | null>(null);
@@ -143,6 +163,20 @@ export default function ArpgViewport() {
   useEffect(() => {
     bagRef.current = bag;
   }, [bag]);
+
+  // Persist RPG progression smoothly to localStorage
+  useEffect(() => {
+    savePlayerState({
+      version: 1,
+      gold,
+      upgradeStones,
+      boosters,
+      equipped,
+      bag,
+      auraStyle,
+      lang,
+    });
+  }, [gold, upgradeStones, boosters, equipped, bag, auraStyle, lang]);
 
   const quality: GraphicsQuality =
     qualityOverride ?? (detectedTouch ? 'balanced' : 'high');
@@ -169,8 +203,9 @@ export default function ArpgViewport() {
       maxHp,
       critChance,
       weaponPlusLevel: equipped.weapon?.plusLevel ?? 0,
+      auraStyle,
     };
-  }, [equipped]);
+  }, [equipped, auraStyle]);
 
   const pushLootNotification = useCallback((note: Omit<LootNotification, 'id'>) => {
     const id = lootNotifyIdRef.current++;
@@ -221,6 +256,12 @@ export default function ArpgViewport() {
             pushLootNotification({ kind: 'upgrade_stone', amount: amt });
             return true;
           }
+          if (loot.kind === 'booster' && loot.boosterId) {
+            const bId = loot.boosterId;
+            setBoosters((prev) => ({ ...prev, [bId]: (prev[bId] ?? 0) + 1 }));
+            pushLootNotification({ kind: 'booster', boosterId: bId });
+            return true;
+          }
           if (loot.kind === 'equipment' && loot.item) {
             const emptyIdx = bagRef.current.findIndex((slot) => slot === null);
             if (emptyIdx === -1) {
@@ -257,7 +298,7 @@ export default function ArpgViewport() {
     };
   }, [pushLootNotification]);
 
-  // Keep engine synced with Equipment Combat Bonuses & Weapon +7/+8/+9 Aura
+  // Keep engine synced with Equipment Combat Bonuses & Weapon +4..+9 / Cosmetic Aura
   useEffect(() => {
     engineRef.current?.setCombatBonuses(totalStats);
   }, [totalStats]);
@@ -337,20 +378,31 @@ export default function ArpgViewport() {
       if (!rule) return;
       if (gold < rule.goldCost || upgradeStones < rule.stoneCost) return;
 
+      const activeBoosterId =
+        selectedBooster && (boosters[selectedBooster] ?? 0) > 0
+          ? selectedBooster
+          : null;
+
+      const outcome = resolveUpgradeAttempt(item, activeBoosterId);
+      if (!outcome) return;
+
       setGold((g) => g - rule.goldCost);
       setUpgradeStones((s) => s - rule.stoneCost);
 
-      const roll = Math.random() * 100;
-      const success = roll <= rule.successRate;
-      const nextPlus = success
-        ? item.plusLevel + 1
-        : rule.downgradeOnFail
-          ? Math.max(0, item.plusLevel - 1)
-          : item.plusLevel;
+      if (activeBoosterId) {
+        const remaining = (boosters[activeBoosterId] ?? 1) - 1;
+        setBoosters((prev) => ({
+          ...prev,
+          [activeBoosterId]: Math.max(0, remaining),
+        }));
+        if (remaining <= 0) {
+          setSelectedBooster(null);
+        }
+      }
 
       const updatedItem: InventoryItem = {
         ...item,
-        plusLevel: nextPlus,
+        plusLevel: outcome.nextPlusLevel,
       };
 
       if (candidate.source === 'equipped' && candidate.slot) {
@@ -366,13 +418,13 @@ export default function ArpgViewport() {
         });
       }
 
-      engineRef.current?.playForgeEffect(success);
+      engineRef.current?.playForgeEffect(outcome.status === 'success');
       setUpgradeFeedback({
         id: feedbackIdRef.current++,
-        status: success ? 'success' : rule.downgradeOnFail ? 'fail_down' : 'fail_safe',
+        status: outcome.status,
       });
     },
-    [gold, upgradeStones],
+    [gold, upgradeStones, selectedBooster, boosters],
   );
 
   const handleToggleQuality = useCallback(() => {
@@ -487,6 +539,8 @@ export default function ArpgViewport() {
           equipped={equipped}
           bag={bag}
           totalStats={totalStats}
+          auraStyle={auraStyle}
+          onSelectAura={setAuraStyle}
           onEquip={handleEquipFromBag}
           onUnequip={handleUnequip}
           onSellBagItem={handleSellBagItem}
@@ -499,9 +553,12 @@ export default function ArpgViewport() {
           lang={lang}
           gold={gold}
           upgradeStones={upgradeStones}
+          boosters={boosters}
+          selectedBooster={selectedBooster}
           equipped={equipped}
           bag={bag}
           feedback={upgradeFeedback}
+          onSelectBooster={setSelectedBooster}
           onAttemptUpgrade={handleAttemptUpgrade}
           onClose={() => setBlacksmithOpen(false)}
         />

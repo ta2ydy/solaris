@@ -2,13 +2,25 @@
 
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Coins, Flame, Gem, Hammer, X } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Coins,
+  Flame,
+  Gem,
+  Hammer,
+  ScrollText,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import {
   computeItemStats,
   EquipmentSlot,
   InventoryItem,
   RARITY_CONFIG,
+  UPGRADE_BOOSTER_CATALOG,
   UPGRADE_TABLE,
+  UpgradeBoosterId,
 } from '@/lib/game/gameData';
 import { Language, TranslationStrings, translations } from '@/lib/i18n';
 import { SlotIcon } from './InventoryModal';
@@ -29,9 +41,12 @@ interface BlacksmithModalProps {
   lang: Language;
   gold: number;
   upgradeStones: number;
+  boosters: Record<UpgradeBoosterId, number>;
+  selectedBooster: UpgradeBoosterId | null;
   equipped: Record<EquipmentSlot, InventoryItem | null>;
   bag: Array<InventoryItem | null>;
   feedback: UpgradeResultFeedback | null;
+  onSelectBooster: (id: UpgradeBoosterId | null) => void;
   onAttemptUpgrade: (candidate: UpgradeCandidate) => void;
   onClose: () => void;
 }
@@ -40,9 +55,12 @@ export default function BlacksmithModal({
   lang,
   gold,
   upgradeStones,
+  boosters,
+  selectedBooster,
   equipped,
   bag,
   feedback,
+  onSelectBooster,
   onAttemptUpgrade,
   onClose,
 }: BlacksmithModalProps) {
@@ -72,6 +90,17 @@ export default function BlacksmithModal({
     selectedItem && selectedItem.plusLevel < 9
       ? UPGRADE_TABLE[selectedItem.plusLevel]
       : null;
+
+  const activeBooster =
+    selectedBooster && boosters[selectedBooster] > 0
+      ? UPGRADE_BOOSTER_CATALOG[selectedBooster]
+      : null;
+  const effectiveSuccessRate = nextRule
+    ? Math.min(100, nextRule.successRate + (activeBooster?.successRateBonus ?? 0))
+    : 0;
+  const isProtected = Boolean(
+    !nextRule?.downgradeOnFail || activeBooster?.preventDowngrade,
+  );
 
   const currentStats = selectedItem ? computeItemStats(selectedItem) : null;
   const nextStats =
@@ -260,19 +289,85 @@ export default function BlacksmithModal({
                 </div>
 
                 {nextRule ? (
-                  <div className="space-y-3 pt-2 border-t border-white/10">
-                    <div className="flex items-center justify-between text-xs">
+                  <div className="space-y-2.5 pt-2 border-t border-white/10">
+                    {/* Optional Upgrade Helpers (Metin2 Scrolls & Future Shop/Ad Hook) */}
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-300 mb-1.5">
+                        <span className="font-semibold flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          {t.boosterSectionTitle}
+                        </span>
+                        <span className="text-[10px] text-slate-400">{t.boosterFutureSlotHint}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(['blessing_scroll', 'blacksmith_manual'] as UpgradeBoosterId[]).map(
+                          (bId) => {
+                            const def = UPGRADE_BOOSTER_CATALOG[bId];
+                            const owned = boosters[bId] ?? 0;
+                            const isActive = activeBooster?.id === bId;
+                            const isManual = bId === 'blacksmith_manual';
+                            return (
+                              <button
+                                key={bId}
+                                type="button"
+                                disabled={owned <= 0}
+                                onClick={() => onSelectBooster(isActive ? null : bId)}
+                                className={`p-2 rounded-lg border text-left transition-all ${
+                                  owned <= 0
+                                    ? 'bg-slate-900/50 border-slate-800/80 opacity-55 cursor-not-allowed'
+                                    : isActive
+                                      ? isManual
+                                        ? 'bg-purple-950/70 border-purple-400 ring-1 ring-purple-400 cursor-pointer'
+                                        : 'bg-emerald-950/70 border-emerald-400 ring-1 ring-emerald-400 cursor-pointer'
+                                      : 'bg-slate-900/80 border-slate-700 hover:border-slate-500 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span
+                                    className={`text-[11px] font-semibold flex items-center gap-1 truncate ${
+                                      isManual ? 'text-purple-200' : 'text-emerald-200'
+                                    }`}
+                                  >
+                                    {isManual ? (
+                                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                                    ) : (
+                                      <ScrollText className="w-3.5 h-3.5 shrink-0" />
+                                    )}
+                                    <span className="truncate">
+                                      {t[def.nameKey as keyof TranslationStrings]}
+                                    </span>
+                                  </span>
+                                  <span className="text-[10px] font-bold text-slate-300 tabular-nums shrink-0">
+                                    x{owned}
+                                  </span>
+                                </div>
+                                <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                                  {t[def.descKey as keyof TranslationStrings]}
+                                </div>
+                              </button>
+                            );
+                          },
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1">
                       <span className="text-slate-400">{t.successRateLabel}</span>
                       <span
                         className={`font-bold tabular-nums ${
-                          nextRule.successRate >= 75
+                          effectiveSuccessRate >= 75
                             ? 'text-emerald-300'
-                            : nextRule.successRate >= 45
+                            : effectiveSuccessRate >= 45
                               ? 'text-amber-300'
                               : 'text-rose-300'
                         }`}
                       >
-                        {nextRule.successRate}%
+                        {effectiveSuccessRate}%
+                        {activeBooster && activeBooster.successRateBonus > 0 && (
+                          <span className="ml-1 text-[10px] text-purple-300">
+                            (+{activeBooster.successRateBonus}%)
+                          </span>
+                        )}
                       </span>
                     </div>
 
@@ -298,8 +393,12 @@ export default function BlacksmithModal({
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-400">
-                      {nextRule.downgradeOnFail ? t.downgradeWarning : t.safeUpgradeNote}
+                    <p
+                      className={`text-[11px] ${
+                        isProtected && activeBooster ? 'text-emerald-300' : 'text-slate-400'
+                      }`}
+                    >
+                      {isProtected ? t.safeUpgradeNote : t.downgradeWarning}
                     </p>
 
                     <button

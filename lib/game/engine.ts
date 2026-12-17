@@ -24,7 +24,15 @@ import {
   WarriorRig,
 } from './assets';
 import { ProceduralAudioEngine } from './audio';
-import { InventoryItem, RARITY_CONFIG, rollEquipmentDrop } from './gameData';
+import {
+  COSMETIC_AURA_CATALOG,
+  CosmeticAuraId,
+  InventoryItem,
+  RARITY_CONFIG,
+  rollEquipmentDrop,
+  rollMetinBoosterDrop,
+  UpgradeBoosterId,
+} from './gameData';
 import { createProceduralTextures, ProceduralTextureSet } from './textures';
 import {
   CombatBonuses,
@@ -96,16 +104,18 @@ interface EnemyEntity {
   respawnTimer: number;
   xpReward: number;
   radius: number;
+  isWaveSpawn?: boolean;
 }
 
 interface LootDropEntity {
   id: string;
-  kind: 'gold' | 'upgrade_stone' | 'equipment';
+  kind: 'gold' | 'upgrade_stone' | 'equipment' | 'booster';
   rig: LootDropRig;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   amount?: number;
   item?: InventoryItem;
+  boosterId?: UpgradeBoosterId;
   age: number;
 }
 
@@ -114,9 +124,10 @@ export interface EngineCallbacks {
   onDamageNumber: (event: FloatingDamageEvent) => void;
   onBanner: (banner: GameBannerEvent) => void;
   onLootPickup: (loot: {
-    kind: 'gold' | 'upgrade_stone' | 'equipment';
+    kind: 'gold' | 'upgrade_stone' | 'equipment' | 'booster';
     amount?: number;
     item?: InventoryItem;
+    boosterId?: UpgradeBoosterId;
   }) => boolean;
   onInteractBlacksmith: () => void;
   onToggleInventoryKey: () => void;
@@ -171,6 +182,9 @@ export class ArpgEngine {
   private stoneDead = false;
   private stoneRespawnTimer = 0;
   private stoneShakeTimer = 0;
+  private wave70Spawned = false;
+  private wave35Spawned = false;
+  private waveSpawnSeq = 1;
 
   // Player state
   private playerPos = new THREE.Vector3(0, 0, 3.2);
@@ -518,53 +532,104 @@ export class ArpgEngine {
     this.scene.add(rocks);
   }
 
+  private createEnemyEntity(
+    id: string,
+    kind: 'wolf' | 'oni',
+    x: number,
+    z: number,
+    isWaveSpawn = false,
+  ): EnemyEntity {
+    const rig =
+      kind === 'wolf'
+        ? createShadowWolfRig(this.textures)
+        : createCursedOniRig(this.textures);
+    rig.root.position.set(x, 0, z);
+    this.scene.add(rig.root);
+
+    const isOni = kind === 'oni';
+    return {
+      id,
+      kind,
+      nameKey: isOni ? 'cursedOniName' : 'shadowWolfName',
+      rig,
+      homePos: new THREE.Vector3(x, 0, z),
+      patrolTarget: new THREE.Vector3(x, 0, z),
+      patrolWait: isWaveSpawn ? 0.1 : Math.random() * 2,
+      vel: new THREE.Vector3(),
+      knockbackVel: new THREE.Vector3(),
+      hp: isOni ? 190 : 115,
+      maxHp: isOni ? 190 : 115,
+      speed: isOni ? 3.55 : 4.65,
+      aggroRange: isWaveSpawn ? 18.0 : 10.5,
+      attackRange: isOni ? 2.25 : 1.85,
+      attackDamage: isOni ? 22 : 13,
+      attackCooldown: isOni ? 1.55 : 1.2,
+      attackTimer: 0,
+      windupTimer: 0,
+      isWindingUp: false,
+      hitFlashTimer: 0,
+      dead: false,
+      respawnTimer: 0,
+      xpReward: isOni ? 70 : 42,
+      radius: isOni ? 0.8 : 0.65,
+      isWaveSpawn,
+    };
+  }
+
   private spawnEnemies() {
+    // Metin2-style cohesive mob packs patrolling hunting grounds + Metin sentinels
     const defs: Array<{ id: string; kind: 'wolf' | 'oni'; x: number; z: number }> = [
-      { id: 'wolf_1', kind: 'wolf', x: -13.5, z: -16.0 },
-      { id: 'wolf_2', kind: 'wolf', x: 13.0, z: -15.5 },
-      { id: 'wolf_3', kind: 'wolf', x: -17.5, z: -2.0 },
-      { id: 'wolf_4', kind: 'wolf', x: 17.5, z: 5.5 },
-      { id: 'oni_1', kind: 'oni', x: -7.5, z: -22.5 },
-      { id: 'oni_2', kind: 'oni', x: 7.5, z: -22.5 },
-      { id: 'oni_3', kind: 'oni', x: 14.0, z: 12.5 },
+      // West Wolf Pack
+      { id: 'wolf_1', kind: 'wolf', x: -14.5, z: -15.0 },
+      { id: 'wolf_2', kind: 'wolf', x: -16.4, z: -16.8 },
+      { id: 'wolf_3', kind: 'wolf', x: -12.6, z: -17.2 },
+      // East Wolf Pack
+      { id: 'wolf_4', kind: 'wolf', x: 14.0, z: -14.6 },
+      { id: 'wolf_5', kind: 'wolf', x: 16.0, z: -16.5 },
+      // South-West Patrol
+      { id: 'wolf_6', kind: 'wolf', x: -17.5, z: -1.5 },
+      // Metin Guards & East Patrol (Black Orc Sentinels)
+      { id: 'oni_1', kind: 'oni', x: -7.2, z: -22.2 },
+      { id: 'oni_2', kind: 'oni', x: 7.2, z: -22.2 },
+      { id: 'oni_3', kind: 'oni', x: 15.0, z: 10.5 },
     ];
 
     defs.forEach((d) => {
-      const rig =
-        d.kind === 'wolf'
-          ? createShadowWolfRig(this.textures)
-          : createCursedOniRig(this.textures);
-      rig.root.position.set(d.x, 0, d.z);
-      this.scene.add(rig.root);
-
-      const isOni = d.kind === 'oni';
-      this.enemies.push({
-        id: d.id,
-        kind: d.kind,
-        nameKey: isOni ? 'cursedOniName' : 'shadowWolfName',
-        rig,
-        homePos: new THREE.Vector3(d.x, 0, d.z),
-        patrolTarget: new THREE.Vector3(d.x, 0, d.z),
-        patrolWait: Math.random() * 2,
-        vel: new THREE.Vector3(),
-        knockbackVel: new THREE.Vector3(),
-        hp: isOni ? 190 : 115,
-        maxHp: isOni ? 190 : 115,
-        speed: isOni ? 3.55 : 4.65,
-        aggroRange: 10.5,
-        attackRange: isOni ? 2.25 : 1.85,
-        attackDamage: isOni ? 22 : 13,
-        attackCooldown: isOni ? 1.55 : 1.2,
-        attackTimer: 0,
-        windupTimer: 0,
-        isWindingUp: false,
-        hitFlashTimer: 0,
-        dead: false,
-        respawnTimer: 0,
-        xpReward: isOni ? 70 : 42,
-        radius: isOni ? 0.8 : 0.65,
-      });
+      this.enemies.push(this.createEnemyEntity(d.id, d.kind, d.x, d.z, false));
     });
+  }
+
+  private spawnMetinDefenderWave(count: number) {
+    const liveCount = this.enemies.filter((e) => !e.dead).length;
+    const budget = Math.max(0, Math.min(count, 13 - liveCount));
+    if (budget <= 0) return;
+
+    for (let i = 0; i < budget; i++) {
+      const angle = (i / budget) * Math.PI * 2 + Math.random() * 0.6;
+      const dist = 3.2 + Math.random() * 1.4;
+      const sx = this.stonePos.x + Math.cos(angle) * dist;
+      const sz = this.stonePos.z + Math.sin(angle) * dist;
+      const kind: 'wolf' | 'oni' = i === 0 && budget >= 3 ? 'oni' : 'wolf';
+      const entity = this.createEnemyEntity(
+        `metin_wave_${this.waveSpawnSeq++}`,
+        kind,
+        sx,
+        sz,
+        true,
+      );
+      this.resolveWorldCollisions(entity.rig.root.position, entity.radius);
+      this.enemies.push(entity);
+      this.spawnBurstParticles(
+        _vec3A.copy(entity.rig.root.position).setY(0.9),
+        0x38bdf8,
+        10,
+        4.8,
+        0.4,
+      );
+    }
+
+    this.spawnGroundRing(this.stonePos, 0x38bdf8, 5.8, 0.58);
+    this.emitBanner('metinWaveBanner', 'cyan');
   }
 
   private setupLightingAndPostProcessing() {
@@ -706,35 +771,45 @@ export class ArpgEngine {
     } else {
       this.hp = Math.min(this.hp, this.maxHp);
     }
-    this.applyWeaponUpgradeAura(bonuses.weaponPlusLevel);
+    this.applyWeaponUpgradeAura(bonuses.weaponPlusLevel, bonuses.auraStyle);
   }
 
-  private applyWeaponUpgradeAura(plusLevel: number) {
+  private applyWeaponUpgradeAura(plusLevel: number, auraStyle?: CosmeticAuraId) {
     const { swordGlowMat, swordAuraMesh, swordAuraMat } = this.playerRig;
+    const customAura = auraStyle && auraStyle !== 'tier_auto' ? COSMETIC_AURA_CATALOG[auraStyle] : null;
+
     if (plusLevel >= 9) {
-      swordGlowMat.color.setHex(0xfef08a);
-      swordGlowMat.emissive.setHex(0xfbbf24);
+      swordGlowMat.color.setHex(customAura ? customAura.colorHex : 0xfef08a);
+      swordGlowMat.emissive.setHex(customAura ? customAura.emissiveHex : 0xfbbf24);
       swordGlowMat.emissiveIntensity = 3.0;
       swordAuraMesh.visible = true;
-      swordAuraMat.color.setHex(0xfbbf24);
-      swordAuraMat.opacity = 0.36;
-      swordAuraMesh.scale.set(1.22, 1.04, 1.22);
+      swordAuraMat.color.setHex(customAura ? customAura.emissiveHex : 0xfbbf24);
+      swordAuraMat.opacity = 0.38;
+      swordAuraMesh.scale.set(1.24, 1.05, 1.24);
     } else if (plusLevel === 8) {
-      swordGlowMat.color.setHex(0xe9d5ff);
-      swordGlowMat.emissive.setHex(0xa855f7);
-      swordGlowMat.emissiveIntensity = 2.25;
+      swordGlowMat.color.setHex(customAura ? customAura.colorHex : 0xe9d5ff);
+      swordGlowMat.emissive.setHex(customAura ? customAura.emissiveHex : 0xa855f7);
+      swordGlowMat.emissiveIntensity = 2.3;
       swordAuraMesh.visible = true;
-      swordAuraMat.color.setHex(0xc084fc);
-      swordAuraMat.opacity = 0.26;
-      swordAuraMesh.scale.set(1.08, 1.02, 1.08);
+      swordAuraMat.color.setHex(customAura ? customAura.emissiveHex : 0xc084fc);
+      swordAuraMat.opacity = 0.28;
+      swordAuraMesh.scale.set(1.1, 1.02, 1.1);
     } else if (plusLevel === 7) {
-      swordGlowMat.color.setHex(0xbae6fd);
-      swordGlowMat.emissive.setHex(0x38bdf8);
-      swordGlowMat.emissiveIntensity = 1.8;
+      swordGlowMat.color.setHex(customAura ? customAura.colorHex : 0xbae6fd);
+      swordGlowMat.emissive.setHex(customAura ? customAura.emissiveHex : 0x38bdf8);
+      swordGlowMat.emissiveIntensity = 1.85;
       swordAuraMesh.visible = true;
-      swordAuraMat.color.setHex(0x38bdf8);
-      swordAuraMat.opacity = 0.18;
-      swordAuraMesh.scale.set(0.95, 1.0, 0.95);
+      swordAuraMat.color.setHex(customAura ? customAura.emissiveHex : 0x38bdf8);
+      swordAuraMat.opacity = 0.2;
+      swordAuraMesh.scale.set(0.96, 1.0, 0.96);
+    } else if (plusLevel >= 4) {
+      swordGlowMat.color.setHex(customAura ? customAura.colorHex : 0xfdba74);
+      swordGlowMat.emissive.setHex(customAura ? customAura.emissiveHex : 0xf97316);
+      swordGlowMat.emissiveIntensity = 1.48 + (plusLevel - 4) * 0.1;
+      swordAuraMesh.visible = Boolean(customAura);
+      swordAuraMat.color.setHex(customAura ? customAura.emissiveHex : 0xf97316);
+      swordAuraMat.opacity = customAura ? 0.12 : 0;
+      swordAuraMesh.scale.set(0.86, 0.98, 0.86);
     } else {
       swordGlowMat.color.setHex(0xff6b3d);
       swordGlowMat.emissive.setHex(0xff451a);
@@ -868,8 +943,8 @@ export class ArpgEngine {
     this.whirlwindTicks = 0;
 
     this.audio.playWhirlwind();
-    this.spawnGroundRing(this.playerPos, 0xf97316, 4.2, 0.45);
-    this.cameraShake = Math.max(this.cameraShake, 0.18);
+    this.spawnGroundRing(this.playerPos, 0xf97316, 4.8, 0.48);
+    this.cameraShake = Math.max(this.cameraShake, 0.2);
   }
 
   public triggerSpiritBurst() {
@@ -886,18 +961,19 @@ export class ArpgEngine {
     this.spiritBurstAnimTimer = 0.35;
 
     this.audio.playSpiritBurst();
-    this.spawnGroundRing(this.playerPos, 0x38bdf8, 5.4, 0.55);
+    this.spawnGroundRing(this.playerPos, 0x38bdf8, 6.0, 0.58);
+    this.spawnGroundRing(this.playerPos, 0xfbbf24, 4.2, 0.42);
     this.spawnBurstParticles(
       _vec3A.copy(this.playerPos).setY(1.0),
       0x38bdf8,
-      24,
-      8.5,
-      0.55,
+      28,
+      9.2,
+      0.58,
     );
-    this.cameraShake = Math.max(this.cameraShake, 0.32);
+    this.cameraShake = Math.max(this.cameraShake, 0.34);
 
-    // AoE Spirit Damage around player
-    this.applyAoEDamage(this.playerPos, 5.2, 56 + this.level * 9, 9.5, 'spirit');
+    // Wide AoE Spirit Damage around player
+    this.applyAoEDamage(this.playerPos, 5.8, 62 + this.level * 10, 10.0, 'spirit');
   }
 
   private bindEvents() {
@@ -1352,9 +1428,9 @@ export class ArpgEngine {
         this.whirlwindTicks = expectedTicks;
         this.applyAoEDamage(
           this.playerPos,
-          4.1,
-          30 + this.level * 5 + Math.round(this.combatBonuses.attack * 0.85),
-          5.5,
+          4.65,
+          34 + this.level * 6 + Math.round(this.combatBonuses.attack * 0.9),
+          6.0,
           'physical',
         );
       }
@@ -1614,6 +1690,16 @@ export class ArpgEngine {
       0.42,
     );
 
+    const hpRatio = this.stoneHp / this.stoneMaxHp;
+    if (this.stoneHp > 0 && !this.wave70Spawned && hpRatio <= 0.72) {
+      this.wave70Spawned = true;
+      this.spawnMetinDefenderWave(2);
+    }
+    if (this.stoneHp > 0 && !this.wave35Spawned && hpRatio <= 0.36) {
+      this.wave35Spawned = true;
+      this.spawnMetinDefenderWave(3);
+    }
+
     if (this.stoneHp <= 0) {
       this.stoneDead = true;
       this.stoneRespawnTimer = 14.0;
@@ -1665,8 +1751,25 @@ export class ArpgEngine {
   }
 
   private updateEnemies(dt: number, elapsed: number) {
-    for (const enemy of this.enemies) {
+    for (let idx = this.enemies.length - 1; idx >= 0; idx--) {
+      const enemy = this.enemies[idx];
       if (enemy.dead) {
+        if (enemy.isWaveSpawn) {
+          this.scene.remove(enemy.rig.root);
+          enemy.rig.root.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.isMesh) {
+              mesh.geometry?.dispose();
+              if (Array.isArray(mesh.material)) {
+                mesh.material.forEach((m) => m.dispose());
+              } else {
+                mesh.material?.dispose();
+              }
+            }
+          });
+          this.enemies.splice(idx, 1);
+          continue;
+        }
         enemy.respawnTimer -= dt;
         if (enemy.respawnTimer <= 0) {
           enemy.dead = false;
@@ -1892,12 +1995,12 @@ export class ArpgEngine {
   }
 
   private spawnMonsterLoot(source: 'wolf' | 'oni' | 'stone', origin: THREE.Vector3) {
-    // 1. Gold coin drop(s)
+    // 1. Yang coin drop(s)
     const coinBundles = source === 'stone' ? 3 : 1;
     for (let i = 0; i < coinBundles; i++) {
       const goldAmount =
         source === 'stone'
-          ? 35 + Math.floor(Math.random() * 25)
+          ? 38 + Math.floor(Math.random() * 28)
           : source === 'oni'
             ? 30 + Math.floor(Math.random() * 28)
             : 14 + Math.floor(Math.random() * 18);
@@ -1911,7 +2014,13 @@ export class ArpgEngine {
       this.spawnSingleLootDrop('upgrade_stone', origin, { amount: count });
     }
 
-    // 3. Equipment drop(s)
+    // 3. Upgrade Helper / Booster Scroll drops (Metin Stones & rare Sentinel drops)
+    const boosterChance = source === 'stone' ? 0.6 : source === 'oni' ? 0.14 : 0;
+    if (boosterChance > 0 && Math.random() <= boosterChance) {
+      this.spawnSingleLootDrop('booster', origin, { boosterId: rollMetinBoosterDrop() });
+    }
+
+    // 4. Equipment drop(s)
     if (source === 'stone') {
       const itemCount = 2;
       for (let i = 0; i < itemCount; i++) {
@@ -1926,9 +2035,9 @@ export class ArpgEngine {
   }
 
   private spawnSingleLootDrop(
-    kind: 'gold' | 'upgrade_stone' | 'equipment',
+    kind: 'gold' | 'upgrade_stone' | 'equipment' | 'booster',
     origin: THREE.Vector3,
-    data: { amount?: number; item?: InventoryItem },
+    data: { amount?: number; item?: InventoryItem; boosterId?: UpgradeBoosterId },
   ) {
     // Cap total ground drops to keep scene clean
     if (this.lootDrops.length >= 28) {
@@ -1941,7 +2050,11 @@ export class ArpgEngine {
         ? 0xfbbf24
         : kind === 'upgrade_stone'
           ? 0x22d3ee
-          : RARITY_CONFIG[data.item!.rarity].colorHex;
+          : kind === 'booster'
+            ? data.boosterId === 'blacksmith_manual'
+              ? 0xc084fc
+              : 0x10b981
+            : RARITY_CONFIG[data.item!.rarity].colorHex;
 
     const rig = createLootDropRig(kind, colorHex);
     const angle = Math.random() * Math.PI * 2;
@@ -1964,6 +2077,7 @@ export class ArpgEngine {
       vel,
       amount: data.amount,
       item: data.item,
+      boosterId: data.boosterId,
       age: 0,
     });
   }
@@ -1976,6 +2090,7 @@ export class ArpgEngine {
       kind: drop.kind,
       amount: drop.amount,
       item: drop.item,
+      boosterId: drop.boosterId,
     });
 
     if (!accepted) {
@@ -1986,9 +2101,17 @@ export class ArpgEngine {
       this.audio.playCoinPickup();
     } else {
       this.audio.playItemPickup();
+      const burstHex =
+        drop.kind === 'upgrade_stone'
+          ? 0x22d3ee
+          : drop.kind === 'booster'
+            ? drop.boosterId === 'blacksmith_manual'
+              ? 0xc084fc
+              : 0x10b981
+            : RARITY_CONFIG[drop.item!.rarity].colorHex;
       this.spawnBurstParticles(
         _vec3A.copy(drop.pos).setY(0.6),
-        drop.kind === 'upgrade_stone' ? 0x22d3ee : RARITY_CONFIG[drop.item!.rarity].colorHex,
+        burstHex,
         10,
         4.0,
         0.35,
@@ -2066,8 +2189,9 @@ export class ArpgEngine {
       _projVec.set(closestNonGold.pos.x, 1.1, closestNonGold.pos.z).project(this.camera);
       this.nearbyLoot = {
         id: closestNonGold.id,
-        kind: closestNonGold.kind as 'equipment' | 'upgrade_stone',
+        kind: closestNonGold.kind as 'equipment' | 'upgrade_stone' | 'booster',
         item: closestNonGold.item,
+        boosterId: closestNonGold.boosterId,
         amount: closestNonGold.amount,
         screenX: THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 12, 88),
         screenY: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 16, 78),
@@ -2083,6 +2207,8 @@ export class ArpgEngine {
       if (this.stoneRespawnTimer <= 0) {
         this.stoneDead = false;
         this.stoneHp = this.stoneMaxHp;
+        this.wave70Spawned = false;
+        this.wave35Spawned = false;
         this.spiritStone.coreGroup.visible = true;
         this.spiritStone.skyBeam.visible = true;
         this.spiritStone.skyBeamOuter.visible = true;

@@ -1769,7 +1769,7 @@ export interface LootDropRig {
  * 3D Loot Drop: Spinning Gold Coin, Upgrade Stone Crystal, or Glowing Rarity Orb with vertical beam.
  */
 export function createLootDropRig(
-  kind: 'gold' | 'upgrade_stone' | 'equipment',
+  kind: 'gold' | 'upgrade_stone' | 'equipment' | 'booster',
   colorHex: number,
 ): LootDropRig {
   const root = new THREE.Group();
@@ -1792,7 +1792,7 @@ export function createLootDropRig(
   const orbMat = new THREE.MeshStandardMaterial({
     color: colorHex,
     emissive: colorHex,
-    emissiveIntensity: kind === 'upgrade_stone' ? 0.92 : 0.82,
+    emissiveIntensity: kind === 'upgrade_stone' ? 0.92 : kind === 'booster' ? 0.88 : 0.82,
     metalness: 0.35,
     roughness: 0.28,
   });
@@ -1800,17 +1800,33 @@ export function createLootDropRig(
   const geo =
     kind === 'upgrade_stone'
       ? new THREE.OctahedronGeometry(0.24, 0)
-      : new THREE.IcosahedronGeometry(0.25, 0);
+      : kind === 'booster'
+        ? new THREE.OctahedronGeometry(0.25, 0)
+        : new THREE.IcosahedronGeometry(0.25, 0);
 
   const orbMesh = new THREE.Mesh(geo, orbMat);
   orbMesh.position.y = 0.44;
+  if (kind === 'booster') {
+    const sealRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.025, 6, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.55,
+        metalness: 0.82,
+        roughness: 0.25,
+      }),
+    );
+    sealRing.rotation.x = Math.PI / 2.6;
+    orbMesh.add(sealRing);
+  }
   root.add(orbMesh);
 
   // Soft rarity light beam (no bloom blowout)
   const beamMat = new THREE.MeshBasicMaterial({
     color: colorHex,
     transparent: true,
-    opacity: kind === 'upgrade_stone' ? 0.13 : 0.16,
+    opacity: kind === 'upgrade_stone' ? 0.13 : kind === 'booster' ? 0.15 : 0.16,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,

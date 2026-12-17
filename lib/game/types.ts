@@ -1,4 +1,4 @@
-import { InventoryItem } from './gameData';
+import { CosmeticAuraId, InventoryItem, UpgradeBoosterId } from './gameData';
 
 export type GraphicsQuality = 'balanced' | 'high';
 export type ControlPreference = 'auto' | 'pc' | 'touch';
@@ -31,8 +31,9 @@ export interface FloatingDamageEvent {
 
 export interface NearbyLootInfo {
   id: string;
-  kind: 'equipment' | 'upgrade_stone';
+  kind: 'equipment' | 'upgrade_stone' | 'booster';
   item?: InventoryItem;
+  boosterId?: UpgradeBoosterId;
   amount?: number;
   screenX: number;
   screenY: number;
@@ -40,9 +41,10 @@ export interface NearbyLootInfo {
 
 export interface LootNotification {
   id: number;
-  kind: 'gold' | 'upgrade_stone' | 'equipment' | 'bag_full';
+  kind: 'gold' | 'upgrade_stone' | 'equipment' | 'booster' | 'bag_full';
   amount?: number;
   item?: InventoryItem;
+  boosterId?: UpgradeBoosterId;
 }
 
 export interface CombatBonuses {
@@ -51,6 +53,7 @@ export interface CombatBonuses {
   maxHp: number;
   critChance: number; // percentage points
   weaponPlusLevel: number;
+  auraStyle?: CosmeticAuraId;
 }
 
 export interface PlayerHudSnapshot {
@@ -73,6 +76,12 @@ export interface PlayerHudSnapshot {
 
 export interface GameBannerEvent {
   id: number;
-  key: 'levelUpBanner' | 'stoneShatteredBanner' | 'respawningBanner' | 'notEnoughMp' | 'stoneRespawnInfo';
+  key:
+    | 'levelUpBanner'
+    | 'stoneShatteredBanner'
+    | 'respawningBanner'
+    | 'notEnoughMp'
+    | 'stoneRespawnInfo'
+    | 'metinWaveBanner';
   tone: 'gold' | 'crimson' | 'cyan';
 }
