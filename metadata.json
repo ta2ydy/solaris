@@ -1,0 +1,6 @@
+{
+  "name": "Ashen Spirit: Eastern Blade",
+  "description": "A 3D Dark Eastern Fantasy Action RPG prototype with dual PC and mobile touch controls, real-time shadows, selective bloom, and procedural environments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
