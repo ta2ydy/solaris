@@ -166,7 +166,7 @@ export const translations: Record<Language, TranslationStrings> = {
     cursedOniName: 'Cursed Sentinel',
     notEnoughMp: 'Not enough MP',
     stoneRespawnInfo: 'A new Spirit Stone emerges in the north.',
-    rotateDeviceNotice: 'Best experienced in 16:9 landscape orientation',
+    rotateDeviceNotice: 'Please rotate your device to landscape mode',
 
     rarity_common: 'Common',
     rarity_uncommon: 'Uncommon',
@@ -285,7 +285,7 @@ export const translations: Record<Language, TranslationStrings> = {
     shadowWolfName: 'Gölge Kurdu',
     notEnoughMp: 'Yetersiz Mana',
     stoneRespawnInfo: 'Kuzeyde yeni bir Ruh Taşı belirdi.',
-    rotateDeviceNotice: 'En iyi deneyim için yatay (16:9) ekran önerilir',
+    rotateDeviceNotice: 'En iyi deneyim için lütfen telefonunuzu yan çevirin',
 
     rarity_common: 'Sıradan',
     rarity_uncommon: 'Gelişmiş',

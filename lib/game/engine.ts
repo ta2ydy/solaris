@@ -298,7 +298,7 @@ export class ArpgEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setSize(width, height);
@@ -310,9 +310,9 @@ export class ArpgEngine {
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x090d16);
+    const fogColor = new THREE.Color(0x060911);
     this.scene.background = fogColor;
-    this.scene.fog = new THREE.FogExp2(0x090d16, 0.022);
+    this.scene.fog = new THREE.FogExp2(0x060911, 0.025);
 
     this.camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 160);
     this.camera.position.copy(this.cameraPos);
@@ -322,7 +322,7 @@ export class ArpgEngine {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.22;
     pmrem.dispose();
 
     this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
@@ -568,12 +568,12 @@ export class ArpgEngine {
   }
 
   private setupLightingAndPostProcessing() {
-    // Cool moonlight sky/ground hemisphere fill
-    const hemi = new THREE.HemisphereLight(0x5b76a8, 0x1a1412, 0.72);
+    // Cool moonlight sky/ground hemisphere fill (rich dark-fantasy contrast)
+    const hemi = new THREE.HemisphereLight(0x3a517a, 0x0f0c0a, 0.38);
     this.scene.add(hemi);
 
     // Cool directional moonlight casting crisp real-time shadows
-    this.moonLight = new THREE.DirectionalLight(0x9fb8e8, 1.55);
+    this.moonLight = new THREE.DirectionalLight(0x7c97c9, 0.82);
     this.moonLight.position.set(16, 26, 14);
     this.moonLight.castShadow = !this.isSoftwareGl;
     const shadowSize = this.getShadowMapSize();
@@ -591,7 +591,7 @@ export class ArpgEngine {
     this.scene.add(this.moonLight.target);
 
     // Subtle warm rim light from village side
-    const rimLight = new THREE.DirectionalLight(0xff9f59, 0.35);
+    const rimLight = new THREE.DirectionalLight(0xff9f59, 0.2);
     rimLight.position.set(-14, 10, 12);
     this.scene.add(rimLight);
 
@@ -602,7 +602,7 @@ export class ArpgEngine {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
 
-    // 1. Selective Bloom Composer
+    // 1. Selective Bloom Composer (strict high threshold + soft strength)
     this.bloomComposer = new EffectComposer(this.renderer);
     this.bloomComposer.renderToScreen = false;
     this.bloomComposer.addPass(new RenderPass(this.scene, this.camera));
@@ -611,7 +611,7 @@ export class ArpgEngine {
       this.quality === 'high'
         ? new THREE.Vector2(width, height)
         : new THREE.Vector2(Math.floor(width / 2), Math.floor(height / 2));
-    this.bloomPass = new UnrealBloomPass(bloomRes, 1.05, 0.45, 0.15);
+    this.bloomPass = new UnrealBloomPass(bloomRes, 0.34, 0.4, 0.88);
     this.bloomComposer.addPass(this.bloomPass);
 
     // 2. Final Composite Composer
@@ -714,31 +714,31 @@ export class ArpgEngine {
     if (plusLevel >= 9) {
       swordGlowMat.color.setHex(0xfef08a);
       swordGlowMat.emissive.setHex(0xfbbf24);
-      swordGlowMat.emissiveIntensity = 5.4;
+      swordGlowMat.emissiveIntensity = 3.0;
       swordAuraMesh.visible = true;
       swordAuraMat.color.setHex(0xfbbf24);
-      swordAuraMat.opacity = 0.48;
-      swordAuraMesh.scale.set(1.25, 1.05, 1.25);
+      swordAuraMat.opacity = 0.36;
+      swordAuraMesh.scale.set(1.22, 1.04, 1.22);
     } else if (plusLevel === 8) {
       swordGlowMat.color.setHex(0xe9d5ff);
       swordGlowMat.emissive.setHex(0xa855f7);
-      swordGlowMat.emissiveIntensity = 4.3;
+      swordGlowMat.emissiveIntensity = 2.25;
       swordAuraMesh.visible = true;
       swordAuraMat.color.setHex(0xc084fc);
-      swordAuraMat.opacity = 0.34;
-      swordAuraMesh.scale.set(1.1, 1.02, 1.1);
+      swordAuraMat.opacity = 0.26;
+      swordAuraMesh.scale.set(1.08, 1.02, 1.08);
     } else if (plusLevel === 7) {
       swordGlowMat.color.setHex(0xbae6fd);
       swordGlowMat.emissive.setHex(0x38bdf8);
-      swordGlowMat.emissiveIntensity = 3.4;
+      swordGlowMat.emissiveIntensity = 1.8;
       swordAuraMesh.visible = true;
       swordAuraMat.color.setHex(0x38bdf8);
-      swordAuraMat.opacity = 0.22;
+      swordAuraMat.opacity = 0.18;
       swordAuraMesh.scale.set(0.95, 1.0, 0.95);
     } else {
       swordGlowMat.color.setHex(0xff6b3d);
       swordGlowMat.emissive.setHex(0xff451a);
-      swordGlowMat.emissiveIntensity = 2.4 + plusLevel * 0.12;
+      swordGlowMat.emissiveIntensity = 1.25 + plusLevel * 0.08;
       swordAuraMesh.visible = false;
       swordAuraMat.opacity = 0;
     }
@@ -1267,7 +1267,7 @@ export class ArpgEngine {
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
 
-    // 3-Hit Combo Sword Attack Hit-Window
+    // 3-Hit Combo Sword Attack Hit-Window (Anticipation -> Explosive Swing -> Follow-Through)
     if (this.attackAnimTimer > 0) {
       this.attackAnimTimer -= dt;
       const progress = 1 - Math.max(0, this.attackAnimTimer) / this.attackAnimDuration;
@@ -1277,24 +1277,75 @@ export class ArpgEngine {
         this.executeSwordComboHit(this.comboStep);
       }
 
-      // Animate arms & torso during combo
-      const swingCurve = Math.sin(progress * Math.PI);
       if (this.comboStep === 1) {
-        this.playerRig.bodyPivot.rotation.y = THREE.MathUtils.lerp(-0.55, 0.65, progress);
-        this.playerRig.rightArmPivot.rotation.set(-1.1 * swingCurve, -0.4 + progress * 1.4, -0.6);
+        // Horizontal Forehand Cleave with torso coil anticipation
+        const coil =
+          progress < 0.22
+            ? THREE.MathUtils.lerp(0, -0.68, progress / 0.22)
+            : THREE.MathUtils.lerp(-0.68, 0.85, Math.min(1, (progress - 0.22) / 0.52));
+        const swingPower = Math.sin(Math.min(1, Math.max(0, (progress - 0.12) / 0.72)) * Math.PI);
+        this.playerRig.bodyPivot.rotation.y = coil;
+        this.playerRig.bodyPivot.rotation.x = 0.16 * swingPower;
+        this.playerRig.torsoPivot.rotation.y = coil * 0.28;
+        this.playerRig.headPivot.rotation.y = -coil * 0.55;
+        this.playerRig.rightArmPivot.rotation.set(
+          -1.22 * swingPower - 0.2,
+          -0.65 + progress * 1.85,
+          -0.82,
+        );
+        this.playerRig.leftArmPivot.rotation.set(0.35 * swingPower, -0.3, 0.32);
+        this.playerRig.swordPivot.rotation.set(Math.PI / 2 - 0.1, 0, -0.25 * swingPower);
       } else if (this.comboStep === 2) {
-        this.playerRig.bodyPivot.rotation.y = THREE.MathUtils.lerp(0.65, -0.6, progress);
-        this.playerRig.rightArmPivot.rotation.set(-1.05 * swingCurve, 1.0 - progress * 1.7, 0.5);
+        // Backhand Diagonal Rip
+        const coil =
+          progress < 0.2
+            ? THREE.MathUtils.lerp(0.25, 0.78, progress / 0.2)
+            : THREE.MathUtils.lerp(0.78, -0.82, Math.min(1, (progress - 0.2) / 0.55));
+        const swingPower = Math.sin(Math.min(1, Math.max(0, (progress - 0.1) / 0.75)) * Math.PI);
+        this.playerRig.bodyPivot.rotation.y = coil;
+        this.playerRig.bodyPivot.rotation.x = 0.14 * swingPower;
+        this.playerRig.torsoPivot.rotation.y = coil * 0.25;
+        this.playerRig.headPivot.rotation.y = -coil * 0.55;
+        this.playerRig.rightArmPivot.rotation.set(
+          -1.15 * swingPower - 0.15,
+          1.25 - progress * 2.05,
+          0.65,
+        );
+        this.playerRig.leftArmPivot.rotation.set(-0.25 * swingPower, 0.35, 0.28);
+        this.playerRig.swordPivot.rotation.set(Math.PI / 2 - 0.05, 0, 0.32 * swingPower);
       } else {
-        // Combo 3 heavy overhead cleave
-        this.playerRig.bodyPivot.rotation.x = 0.28 * swingCurve;
-        this.playerRig.rightArmPivot.rotation.set(-2.3 + progress * 2.9, 0, -0.1);
+        // Combo 3: Heavy Two-Handed Overhead Windup -> Crashing Slam -> Follow-Through
+        if (progress < 0.28) {
+          const w = progress / 0.28;
+          this.playerRig.bodyPivot.rotation.x = THREE.MathUtils.lerp(0.05, -0.24, w);
+          this.playerRig.bodyPivot.rotation.y = THREE.MathUtils.lerp(0, -0.25, w);
+          this.playerRig.torsoPivot.rotation.y = 0;
+          this.playerRig.headPivot.rotation.y = 0.15 * w;
+          this.playerRig.rightArmPivot.rotation.set(THREE.MathUtils.lerp(-0.4, -2.55, w), 0.15, 0.12);
+          this.playerRig.leftArmPivot.rotation.set(THREE.MathUtils.lerp(0.1, -2.1, w), -0.35, -0.22);
+          this.playerRig.bodyPivot.position.y = 1.0 + 0.14 * w;
+        } else {
+          const s = Math.min(1, (progress - 0.28) / 0.44);
+          const settle = Math.max(0, (progress - 0.72) / 0.28);
+          this.playerRig.bodyPivot.rotation.x = THREE.MathUtils.lerp(-0.24, 0.36, s) - settle * 0.12;
+          this.playerRig.bodyPivot.rotation.y = THREE.MathUtils.lerp(-0.25, 0.28, s);
+          this.playerRig.torsoPivot.rotation.y = 0.15 * s;
+          this.playerRig.headPivot.rotation.y = -0.2 * s;
+          this.playerRig.rightArmPivot.rotation.set(THREE.MathUtils.lerp(-2.55, 0.72, s), 0, -0.08);
+          this.playerRig.leftArmPivot.rotation.set(THREE.MathUtils.lerp(-2.1, 0.35, s), -0.2, 0.18);
+          this.playerRig.bodyPivot.position.y = 1.0 + (1 - s) * 0.12;
+        }
+        this.playerRig.swordPivot.rotation.set(Math.PI / 2 - 0.16, 0, 0);
       }
     } else if (this.whirlwindTimer > 0) {
       this.whirlwindTimer -= dt;
-      this.playerRig.bodyPivot.rotation.y += dt * 22;
-      this.playerRig.rightArmPivot.rotation.set(-0.3, 0, -1.35);
-      this.playerRig.leftArmPivot.rotation.set(-0.3, 0, 1.35);
+      this.playerRig.bodyPivot.rotation.y += dt * 23;
+      this.playerRig.bodyPivot.rotation.x = 0.14;
+      this.playerRig.torsoPivot.rotation.y = 0;
+      this.playerRig.headPivot.rotation.y = 0;
+      this.playerRig.rightArmPivot.rotation.set(-0.32, 0, -1.35);
+      this.playerRig.leftArmPivot.rotation.set(-0.32, 0, 1.35);
+      this.playerRig.swordPivot.rotation.set(Math.PI / 2 - 0.08, 0, 0);
 
       const expectedTicks = this.whirlwindTimer < 0.24 ? 2 : 1;
       if (this.whirlwindTicks < expectedTicks) {
@@ -1308,36 +1359,79 @@ export class ArpgEngine {
         );
       }
     } else {
-      // Smoothly return torso/arms to idle or run posture
+      // Smoothly return torso/arms to heroic battle-ready idle or athletic run posture
+      const stride = isMoving ? Math.sin(elapsed * 13) : 0;
+      const idleBreath = Math.sin(elapsed * 2.4);
+
       this.playerRig.bodyPivot.rotation.y = THREE.MathUtils.damp(
         this.playerRig.bodyPivot.rotation.y,
-        0,
-        14,
+        isMoving ? -stride * 0.16 : -0.18, // Slight heroic 3/4 guard stance when idle
+        12,
         dt,
       );
       this.playerRig.bodyPivot.rotation.x = THREE.MathUtils.damp(
         this.playerRig.bodyPivot.rotation.x,
-        isMoving ? 0.14 : 0,
+        isMoving ? 0.18 : 0.04,
         12,
         dt,
       );
+      this.playerRig.torsoPivot.rotation.y = THREE.MathUtils.damp(
+        this.playerRig.torsoPivot.rotation.y,
+        isMoving ? -stride * 0.1 : 0,
+        12,
+        dt,
+      );
+      this.playerRig.headPivot.rotation.y = THREE.MathUtils.damp(
+        this.playerRig.headPivot.rotation.y,
+        isMoving ? stride * 0.14 : 0.14,
+        10,
+        dt,
+      );
 
-      const stride = isMoving ? Math.sin(elapsed * 13) : 0;
-      const idleBob = Math.sin(elapsed * 2.6) * 0.03;
-
-      this.playerRig.leftLegPivot.rotation.x = stride * 0.65;
-      this.playerRig.rightLegPivot.rotation.x = -stride * 0.65;
-      this.playerRig.rightArmPivot.rotation.set(-0.35 + -stride * 0.45, 0, -0.18);
-      this.playerRig.leftArmPivot.rotation.set(stride * 0.45, 0, 0.18);
-      this.playerRig.bodyPivot.position.y = 0.92 + Math.abs(stride) * 0.05 + idleBob;
+      this.playerRig.leftLegPivot.rotation.x = stride * 0.72;
+      this.playerRig.rightLegPivot.rotation.x = -stride * 0.72;
+      this.playerRig.rightArmPivot.rotation.set(
+        isMoving ? 0.28 - stride * 0.42 : -0.25 + idleBreath * 0.03,
+        isMoving ? -0.15 : -0.12,
+        isMoving ? -0.26 : -0.22,
+      );
+      this.playerRig.leftArmPivot.rotation.set(
+        isMoving ? stride * 0.48 : -0.14 - idleBreath * 0.02,
+        0,
+        0.24,
+      );
+      this.playerRig.swordPivot.rotation.set(
+        isMoving ? Math.PI / 2 - 0.55 : Math.PI / 2 - 0.22,
+        0,
+        0,
+      );
+      this.playerRig.bodyPivot.position.y =
+        1.0 + (isMoving ? Math.abs(stride) * 0.06 : idleBreath * 0.025);
     }
 
-    // Flowing Cape Physics
-    const capeBase = isMoving || this.dashTimer > 0 ? 0.65 : 0.18;
-    const capeFlutter = Math.sin(elapsed * (isMoving ? 14 : 4.2)) * (isMoving ? 0.22 : 0.06);
+    // Multi-Segment Flowing Cape Wave Propagation
+    const movingOrDashing = isMoving || this.dashTimer > 0;
+    const waveSpeed = movingOrDashing ? 13 : 3.8;
+    const capeBase = this.dashTimer > 0 ? 0.92 : isMoving ? 0.58 : 0.14;
+    const waveA = Math.sin(elapsed * waveSpeed) * (movingOrDashing ? 0.18 : 0.045);
+    const waveB = Math.sin(elapsed * waveSpeed - 0.85) * (movingOrDashing ? 0.24 : 0.06);
+    const waveC = Math.sin(elapsed * waveSpeed - 1.7) * (movingOrDashing ? 0.3 : 0.08);
+
     this.playerRig.capePivot.rotation.x = THREE.MathUtils.damp(
       this.playerRig.capePivot.rotation.x,
-      capeBase + capeFlutter,
+      capeBase + waveA,
+      10,
+      dt,
+    );
+    this.playerRig.capeMidPivot.rotation.x = THREE.MathUtils.damp(
+      this.playerRig.capeMidPivot.rotation.x,
+      (movingOrDashing ? 0.16 : 0.05) + waveB,
+      10,
+      dt,
+    );
+    this.playerRig.capeTipPivot.rotation.x = THREE.MathUtils.damp(
+      this.playerRig.capeTipPivot.rotation.x,
+      (movingOrDashing ? 0.14 : 0.04) + waveC,
       10,
       dt,
     );
@@ -1622,15 +1716,31 @@ export class ArpgEngine {
         enemy.rig.root.rotation.y = this.lerpAngle(enemy.rig.root.rotation.y, angleToPlayer, dt * 12);
 
         if (enemy.rig.weaponPivot) {
-          enemy.rig.weaponPivot.rotation.x = -1.1;
+          enemy.rig.weaponPivot.rotation.x = -1.35;
+          if (enemy.rig.torsoPivot) {
+            enemy.rig.torsoPivot.rotation.y = -0.42;
+            enemy.rig.torsoPivot.rotation.x = 0.08;
+          }
+          if (enemy.rig.leftArmPivot) {
+            enemy.rig.leftArmPivot.rotation.x = 0.4;
+          }
         } else {
-          enemy.rig.bodyPivot.position.y = 0.78;
+          enemy.rig.bodyPivot.position.y = 0.84;
+          enemy.rig.bodyPivot.rotation.x = -0.22; // Wolf crouches back before pounce
         }
 
         if (enemy.windupTimer <= 0) {
           enemy.isWindingUp = false;
           enemy.attackTimer = enemy.attackCooldown;
-          if (enemy.rig.weaponPivot) enemy.rig.weaponPivot.rotation.x = 0.35;
+          if (enemy.rig.weaponPivot) {
+            enemy.rig.weaponPivot.rotation.x = 0.55;
+            if (enemy.rig.torsoPivot) {
+              enemy.rig.torsoPivot.rotation.y = 0.48;
+              enemy.rig.torsoPivot.rotation.x = 0.36;
+            }
+          } else {
+            enemy.rig.bodyPivot.rotation.x = 0.25;
+          }
           if (!playerInSafeZone && this.deadRespawnTimer <= 0 && distToPlayer <= enemy.attackRange + 0.75) {
             this.applyDamageToPlayer(enemy.attackDamage);
           }
@@ -1696,22 +1806,55 @@ export class ArpgEngine {
 
       this.resolveWorldCollisions(pos, enemy.radius);
 
-      // Procedural Limb / Body Animation
+      // Procedural Limb / Torso / Tail Animation
       if (!enemy.isWindingUp) {
+        const phase = elapsed * (moving ? 11 : 2.5) + enemy.homePos.x;
         if (enemy.rig.weaponPivot) {
           enemy.rig.weaponPivot.rotation.x = THREE.MathUtils.damp(
             enemy.rig.weaponPivot.rotation.x,
-            0,
+            moving ? -0.25 + Math.sin(phase) * 0.25 : -0.15,
             10,
             dt,
           );
         }
-        const phase = elapsed * (moving ? 11 : 2.5) + enemy.homePos.x;
+        if (enemy.rig.leftArmPivot) {
+          enemy.rig.leftArmPivot.rotation.x = THREE.MathUtils.damp(
+            enemy.rig.leftArmPivot.rotation.x,
+            moving ? -Math.sin(phase) * 0.35 : 0.12,
+            10,
+            dt,
+          );
+        }
+        if (enemy.rig.torsoPivot) {
+          enemy.rig.torsoPivot.rotation.y = THREE.MathUtils.damp(
+            enemy.rig.torsoPivot.rotation.y,
+            moving ? Math.sin(phase) * 0.12 : 0,
+            8,
+            dt,
+          );
+          enemy.rig.torsoPivot.rotation.x = THREE.MathUtils.damp(
+            enemy.rig.torsoPivot.rotation.x,
+            moving ? 0.28 : 0.22,
+            8,
+            dt,
+          );
+        }
+        if (enemy.rig.tailPivot) {
+          enemy.rig.tailPivot.rotation.y = Math.sin(elapsed * (moving ? 10 : 3.2) + enemy.homePos.z) * 0.35;
+        }
+        if (enemy.kind === 'wolf') {
+          enemy.rig.bodyPivot.rotation.x = THREE.MathUtils.damp(
+            enemy.rig.bodyPivot.rotation.x,
+            moving ? Math.sin(phase) * 0.08 : 0,
+            10,
+            dt,
+          );
+        }
         enemy.rig.limbs.forEach((limb, idx) => {
           const sign = idx % 2 === 0 ? 1 : -1;
-          limb.rotation.x = moving ? Math.sin(phase) * 0.52 * sign : 0;
+          limb.rotation.x = moving ? Math.sin(phase) * 0.58 * sign : 0;
         });
-        const baseY = enemy.kind === 'wolf' ? 0.65 : 1.0;
+        const baseY = enemy.kind === 'wolf' ? 0.68 : 1.0;
         enemy.rig.bodyPivot.position.y =
           baseY + (moving ? Math.abs(Math.sin(phase)) * 0.08 : Math.sin(phase) * 0.03);
       }
@@ -1950,7 +2093,7 @@ export class ArpgEngine {
     }
 
     const pulse = 0.85 + Math.sin(elapsed * 3.2) * 0.25;
-    this.spiritStone.light.intensity = 10.5 * pulse;
+    this.spiritStone.light.intensity = 6.5 * pulse;
     this.spiritStone.skyBeam.rotation.y = elapsed * 0.8;
     this.spiritStone.skyBeamOuter.rotation.y = -elapsed * 0.45;
 
@@ -1990,8 +2133,8 @@ export class ArpgEngine {
       t.flameInner.scale.y = 1 + flicker * 0.18;
     }
 
-    const forgeFlicker = Math.sin(elapsed * 8.5) * 0.8 + Math.sin(elapsed * 17.3) * 0.4;
-    this.forgeLight.intensity = 9.0 + forgeFlicker;
+    const forgeFlicker = Math.sin(elapsed * 8.5) * 0.55 + Math.sin(elapsed * 17.3) * 0.3;
+    this.forgeLight.intensity = 5.8 + forgeFlicker;
 
     // Subtle idle breathing on the Blacksmith NPC silhouette
     this.npcSilhouette.position.y = 0.05 + Math.sin(elapsed * 2.1) * 0.025;
