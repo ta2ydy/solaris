@@ -147,7 +147,46 @@ export default function GameHud({
           );
         })}
 
-        {/* Overhead Boss HP Bar projected above Shadow Warlord */}
+        {/* Compact, Translucent Active-Combat Enemy Micro-Bars */}
+        {hud.enemyOverheads.map((enemy) => (
+          <div
+            key={enemy.id}
+            style={{
+              left: `${enemy.screenX}%`,
+              top: `${enemy.screenY}%`,
+              transform: 'translate(-50%, -100%)',
+            }}
+            className={`absolute rounded pointer-events-none transition-opacity ${
+              enemy.isTarget
+                ? 'w-20 sm:w-24 bg-[#090d16]/68 border border-amber-400/35 px-1.5 py-0.5 shadow-sm'
+                : 'w-14 sm:w-16 bg-[#090d16]/48 border border-white/10 px-1 py-0.5 opacity-80'
+            }`}
+          >
+            <div
+              className={`leading-tight truncate text-center ${
+                enemy.isTarget
+                  ? 'text-[9px] sm:text-[10px] font-medium text-slate-100 mb-0.5'
+                  : 'hidden sm:block text-[8px] text-slate-300/85 mb-0.5'
+              }`}
+            >
+              {t[enemy.nameKey]}
+            </div>
+            <div
+              className={`rounded-full bg-slate-950/90 overflow-hidden ${
+                enemy.isTarget ? 'h-[3px] sm:h-1' : 'h-[3px]'
+              }`}
+            >
+              <div
+                style={{
+                  width: `${Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100))}%`,
+                }}
+                className="h-full bg-gradient-to-r from-rose-700 to-amber-400 transition-all duration-150"
+              />
+            </div>
+          </div>
+        ))}
+
+        {/* Slim Overhead Boss HP Bar projected above Shadow Warlord */}
         {hud.bossOverhead && (
           <div
             style={{
@@ -155,68 +194,75 @@ export default function GameHud({
               top: `${hud.bossOverhead.screenY}%`,
               transform: 'translate(-50%, -100%)',
             }}
-            className={`absolute w-44 sm:w-52 rounded-md bg-[#090d16]/92 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.75)] border transition-colors ${
-              hud.bossOverhead.telegraphing
-                ? 'border-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.65)]'
-                : 'border-rose-500/50'
+            className={`absolute rounded border transition-all ${
+              hud.bossOverhead.engaged
+                ? `w-32 sm:w-40 bg-[#090d16]/72 px-2 py-1 shadow-md ${
+                    hud.bossOverhead.telegraphing
+                      ? 'border-rose-400 shadow-[0_0_16px_rgba(244,63,94,0.55)]'
+                      : 'border-rose-500/40'
+                  }`
+                : 'w-24 sm:w-28 bg-[#090d16]/50 px-1.5 py-0.5 border-rose-500/25 opacity-70'
             }`}
           >
-            <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] mb-1">
-              <span className="flex items-center gap-1 font-display font-bold text-rose-200 truncate">
-                <Skull className="w-3 h-3 text-rose-400 shrink-0" />
-                <span>{t.bossDangerTag}</span>
-                <span className="text-slate-100 truncate">· {t[hud.bossOverhead.nameKey]}</span>
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] mb-0.5">
+              <span className="flex items-center gap-1 font-display font-semibold text-rose-200 truncate">
+                <Skull className="w-2.5 h-2.5 text-rose-400 shrink-0" />
+                <span className="truncate">{t[hud.bossOverhead.nameKey]}</span>
               </span>
-              <span className="text-rose-200/90 tabular-nums text-[9px] sm:text-[10px] shrink-0">
-                {hud.bossOverhead.hp}/{hud.bossOverhead.maxHp}
-              </span>
+              {hud.bossOverhead.engaged && (
+                <span className="text-rose-200/85 tabular-nums text-[8px] sm:text-[9px] shrink-0">
+                  {hud.bossOverhead.hp}/{hud.bossOverhead.maxHp}
+                </span>
+              )}
             </div>
-            <div className="h-2 rounded-sm bg-slate-950 border border-white/10 overflow-hidden">
+            <div
+              className={`rounded-full bg-slate-950/90 border border-white/10 overflow-hidden ${
+                hud.bossOverhead.engaged ? 'h-1 sm:h-1.5' : 'h-[3px]'
+              }`}
+            >
               <div
                 style={{
                   width: `${Math.max(0, Math.min(100, (hud.bossOverhead.hp / hud.bossOverhead.maxHp) * 100))}%`,
                 }}
-                className="h-full bg-gradient-to-r from-rose-800 via-rose-500 to-amber-500 transition-all duration-150"
+                className="h-full bg-gradient-to-r from-rose-700 via-rose-500 to-amber-500 transition-all duration-150"
               />
             </div>
           </div>
         )}
 
-        {/* Floating World-Projected Nearby Loot Label */}
-        {hud.nearbyLoot && (
+        {/* Non-Intrusive Compact Floating Label (Only for High-Value Weapons, Rare+ Drops & Boosters) */}
+        {hud.nearbyLoot && hud.nearbyLoot.showWorldLabel && (
           <button
             type="button"
             onClick={onPickupLoot}
             style={{
               left: `${hud.nearbyLoot.screenX}%`,
               top: `${hud.nearbyLoot.screenY}%`,
-              transform: 'translate(-50%, -120%)',
+              transform: 'translate(-50%, 8px)',
             }}
-            className="pointer-events-auto absolute px-2.5 py-1 rounded-md bg-[#0b0f18]/92 border border-amber-400/55 shadow-lg text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="pointer-events-auto absolute max-w-[126px] sm:max-w-[168px] px-1.5 sm:px-2 py-0.5 rounded bg-[#090d16]/72 border border-amber-400/35 shadow-md text-[10px] sm:text-[11px] flex items-center gap-1 cursor-pointer"
           >
-            <Hand className="w-3.5 h-3.5 text-amber-300" />
-            {hud.nearbyLoot.kind === 'upgrade_stone' ? (
-              <span className="text-sky-300 font-semibold">
-                +{hud.nearbyLoot.amount ?? 1} {t.upgradeStoneLabel}
-              </span>
-            ) : hud.nearbyLoot.kind === 'booster' && hud.nearbyLoot.boosterId ? (
+            <Hand className="w-3 h-3 text-amber-300 shrink-0" />
+            {hud.nearbyLoot.kind === 'booster' && hud.nearbyLoot.boosterId ? (
               <span
-                className={`font-semibold ${
+                className={`font-medium truncate ${
                   hud.nearbyLoot.boosterId === 'blacksmith_manual'
                     ? 'text-purple-300'
                     : 'text-emerald-300'
                 }`}
               >
-                +1 {t[`booster_${hud.nearbyLoot.boosterId}` as keyof TranslationStrings]}
+                {t[`booster_${hud.nearbyLoot.boosterId}` as keyof TranslationStrings]}
               </span>
             ) : hud.nearbyLoot.item ? (
-              <span className={`font-semibold ${RARITY_CONFIG[hud.nearbyLoot.item.rarity].textClass}`}>
+              <span
+                className={`font-medium truncate ${RARITY_CONFIG[hud.nearbyLoot.item.rarity].textClass}`}
+              >
                 {t[hud.nearbyLoot.item.nameKey as keyof TranslationStrings]}
                 {hud.nearbyLoot.item.plusLevel > 0 ? ` +${hud.nearbyLoot.item.plusLevel}` : ''}
               </span>
             ) : null}
             {!isTouchActive && (
-              <span className="text-[10px] text-slate-400 ml-1">[E]</span>
+              <span className="text-[9px] text-slate-400 shrink-0">[E]</span>
             )}
           </button>
         )}
@@ -314,19 +360,19 @@ export default function GameHud({
           </div>
         </div>
 
-        {/* Top-Center: Active Target Bar + Event Banner */}
-        <div className="hidden sm:flex flex-col items-center gap-1.5 max-w-[200px] md:max-w-xs lg:max-w-sm w-full pt-0.5">
+        {/* Top-Center: Slim Active Target Bar + Event Banner */}
+        <div className="hidden sm:flex flex-col items-center gap-1.5 max-w-[168px] md:max-w-[215px] w-full pt-0.5">
           {hud.target && (
-            <div className="w-full bg-[#0b0f18]/88 border border-slate-400/20 rounded-lg px-3 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.6)]">
-              <div className="flex items-center justify-between text-[11px] sm:text-xs mb-1">
+            <div className="w-full bg-[#090d16]/68 border border-white/15 rounded-md px-2.5 py-1 shadow-md">
+              <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] mb-0.5">
                 <span className="font-display font-semibold text-slate-100 tracking-wide truncate">
                   {t[hud.target.nameKey]}
                 </span>
-                <span className="text-slate-300 tabular-nums text-[10px] sm:text-[11px]">
-                  {hud.target.hp} / {hud.target.maxHp}
+                <span className="text-slate-300/90 tabular-nums text-[9px] sm:text-[10px] shrink-0">
+                  {hud.target.hp}/{hud.target.maxHp}
                 </span>
               </div>
-              <div className="h-1.5 sm:h-2 rounded-sm bg-slate-950 overflow-hidden border border-white/10">
+              <div className="h-1 sm:h-1.5 rounded-full bg-slate-950/90 overflow-hidden border border-white/10">
                 <div
                   style={{
                     width: `${Math.max(0, Math.min(100, (hud.target.hp / hud.target.maxHp) * 100))}%`,
@@ -527,17 +573,17 @@ export default function GameHud({
       {/* Narrow-Viewport Compact Target/Banner Strip (< sm only) */}
       <div className="sm:hidden flex flex-col items-center gap-1 my-0.5">
         {hud.target && (
-          <div className="bg-[#0b0f18]/88 border border-slate-400/20 rounded-md px-2.5 py-1 w-48">
-            <div className="flex justify-between text-[10px] mb-0.5">
+          <div className="bg-[#090d16]/68 border border-white/15 rounded px-2 py-0.5 w-40">
+            <div className="flex justify-between gap-1 text-[9px] mb-0.5">
               <span className="font-display text-slate-100 truncate">{t[hud.target.nameKey]}</span>
-              <span className="text-slate-300 tabular-nums">
+              <span className="text-slate-300/90 tabular-nums shrink-0">
                 {hud.target.hp}/{hud.target.maxHp}
               </span>
             </div>
-            <div className="h-1.5 rounded-sm bg-slate-950 overflow-hidden">
+            <div className="h-1 rounded-full bg-slate-950/90 overflow-hidden">
               <div
-                style={{ width: `${(hud.target.hp / hud.target.maxHp) * 100}%` }}
-                className="h-full bg-rose-500"
+                style={{ width: `${Math.max(0, Math.min(100, (hud.target.hp / hud.target.maxHp) * 100))}%` }}
+                className={`h-full ${hud.target.isBoss ? 'bg-cyan-400' : 'bg-rose-500'}`}
               />
             </div>
           </div>
@@ -650,17 +696,57 @@ export default function GameHud({
           </div>
         </div>
       ) : (
-        /* PC Bottom-Center Sleek Skill Bar + Contextual Blacksmith Prompt + Collapsible Hint */
+        /* PC Bottom-Center Sleek Skill Bar + Contextual Prompts + Collapsible Hint */
         <div className="relative z-10 flex flex-col items-center gap-2 max-w-full">
-          {hud.nearBlacksmith && (
-            <button
-              type="button"
-              onClick={onOpenBlacksmith}
-              className="pointer-events-auto px-3.5 sm:px-4 py-1.5 rounded-lg bg-amber-950/92 hover:bg-amber-900 border border-amber-400/65 text-amber-200 text-xs font-display font-semibold tracking-wide flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
-            >
-              <Hammer className="w-4 h-4 text-amber-300" />
-              {t.blacksmithPromptPc}
-            </button>
+          {(hud.nearBlacksmith || hud.nearbyLoot) && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hud.nearbyLoot && (
+                <button
+                  type="button"
+                  onClick={onPickupLoot}
+                  className="pointer-events-auto px-3 py-1 rounded-md bg-[#090d16]/78 hover:bg-[#131a29] border border-sky-400/45 text-slate-100 text-[11px] font-medium flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
+                >
+                  <Hand className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="text-slate-400">[E]</span>
+                  {hud.nearbyLoot.kind === 'upgrade_stone' ? (
+                    <span className="text-sky-300 font-semibold">
+                      +{hud.nearbyLoot.amount ?? 1} {t.upgradeStoneLabel}
+                    </span>
+                  ) : hud.nearbyLoot.kind === 'booster' && hud.nearbyLoot.boosterId ? (
+                    <span
+                      className={`font-semibold ${
+                        hud.nearbyLoot.boosterId === 'blacksmith_manual'
+                          ? 'text-purple-300'
+                          : 'text-emerald-300'
+                      }`}
+                    >
+                      +1 {t[`booster_${hud.nearbyLoot.boosterId}` as keyof TranslationStrings]}
+                    </span>
+                  ) : hud.nearbyLoot.item ? (
+                    <span
+                      className={`font-semibold truncate max-w-[165px] ${
+                        RARITY_CONFIG[hud.nearbyLoot.item.rarity].textClass
+                      }`}
+                    >
+                      {t[hud.nearbyLoot.item.nameKey as keyof TranslationStrings]}
+                      {hud.nearbyLoot.item.plusLevel > 0 ? ` +${hud.nearbyLoot.item.plusLevel}` : ''}
+                    </span>
+                  ) : (
+                    <span>{t.pickupBtn}</span>
+                  )}
+                </button>
+              )}
+              {hud.nearBlacksmith && (
+                <button
+                  type="button"
+                  onClick={onOpenBlacksmith}
+                  className="pointer-events-auto px-3.5 sm:px-4 py-1.5 rounded-lg bg-amber-950/92 hover:bg-amber-900 border border-amber-400/65 text-amber-200 text-xs font-display font-semibold tracking-wide flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
+                >
+                  <Hammer className="w-4 h-4 text-amber-300" />
+                  {t.blacksmithPromptPc}
+                </button>
+              )}
+            </div>
           )}
 
           {showHints && (

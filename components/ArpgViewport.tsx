@@ -67,6 +67,7 @@ const INITIAL_HUD: PlayerHudSnapshot = {
   },
   target: null,
   bossOverhead: null,
+  enemyOverheads: [],
 };
 
 const emptySubscribe = () => () => {};

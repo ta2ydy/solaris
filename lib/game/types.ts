@@ -27,6 +27,18 @@ export interface BossOverheadHud {
   screenX: number;
   screenY: number;
   telegraphing: boolean;
+  engaged: boolean;
+}
+
+export interface EnemyOverheadHud {
+  id: string;
+  nameKey: 'shadowWolfName' | 'cursedOniName';
+  hp: number;
+  maxHp: number;
+  screenX: number;
+  screenY: number;
+  isTarget: boolean;
+  engaged: boolean;
 }
 
 export interface FloatingDamageEvent {
@@ -46,6 +58,7 @@ export interface NearbyLootInfo {
   amount?: number;
   screenX: number;
   screenY: number;
+  showWorldLabel: boolean;
 }
 
 export interface LootNotification {
@@ -82,6 +95,7 @@ export interface PlayerHudSnapshot {
   cooldowns: SkillCooldownState;
   target: TargetHudState | null;
   bossOverhead: BossOverheadHud | null;
+  enemyOverheads: EnemyOverheadHud[];
 }
 
 export interface GameBannerEvent {

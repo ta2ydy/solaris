@@ -39,6 +39,7 @@ import { createProceduralTextures, ProceduralTextureSet } from './textures';
 import {
   BossOverheadHud,
   CombatBonuses,
+  EnemyOverheadHud,
   FloatingDamageEvent,
   GameBannerEvent,
   GraphicsQuality,
@@ -1058,10 +1059,40 @@ export class ArpgEngine {
     }
   }
 
-  public collectNearestLoot(): boolean {
-    if (!this.worldEntered) return false;
+  private getLootPriorityScore(drop: LootDropEntity, distSq: number): number {
+    let base = 10;
+    if (drop.kind === 'equipment' && drop.item) {
+      switch (drop.item.rarity) {
+        case 'legendary':
+          base = 60;
+          break;
+        case 'epic':
+          base = 48;
+          break;
+        case 'rare':
+          base = 36;
+          break;
+        case 'uncommon':
+          base = 22;
+          break;
+        default:
+          base = 12;
+          break;
+      }
+      if (drop.item.slot === 'weapon') base += 8;
+      if (drop.item.plusLevel > 0) base += 4;
+    } else if (drop.kind === 'booster') {
+      base = 32;
+    } else if (drop.kind === 'upgrade_stone') {
+      base = 20;
+    }
+    return base - Math.sqrt(distSq) * 3.0;
+  }
+
+  private findBestNearbyLootIndex(): number {
     let bestIdx = -1;
-    let bestDistSq = 3.8 * 3.8;
+    let bestScore = -Infinity;
+    const maxDistSq = 3.8 * 3.8;
 
     for (let i = 0; i < this.lootDrops.length; i++) {
       const drop = this.lootDrops[i];
@@ -1069,12 +1100,20 @@ export class ArpgEngine {
       const dx = drop.pos.x - this.playerPos.x;
       const dz = drop.pos.z - this.playerPos.z;
       const dSq = dx * dx + dz * dz;
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
-        bestIdx = i;
+      if (dSq < maxDistSq) {
+        const score = this.getLootPriorityScore(drop, dSq);
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
       }
     }
+    return bestIdx;
+  }
 
+  public collectNearestLoot(): boolean {
+    if (!this.worldEntered) return false;
+    const bestIdx = this.findBestNearbyLootIndex();
     if (bestIdx === -1) return false;
     return this.tryCollectLootAtIndex(bestIdx);
   }
@@ -2498,8 +2537,9 @@ export class ArpgEngine {
   }
 
   private updateLootDrops(dt: number, elapsed: number) {
-    let closestNonGold: LootDropEntity | null = null;
-    let closestDistSq = 3.8 * 3.8;
+    let bestNonGold: LootDropEntity | null = null;
+    let bestScore = -Infinity;
+    const maxDistSq = 3.8 * 3.8;
 
     for (let i = this.lootDrops.length - 1; i >= 0; i--) {
       const drop = this.lootDrops[i];
@@ -2538,22 +2578,43 @@ export class ArpgEngine {
         continue;
       }
 
-      if (drop.kind !== 'gold' && dSq < closestDistSq) {
-        closestDistSq = dSq;
-        closestNonGold = drop;
+      if (drop.kind !== 'gold' && dSq < maxDistSq) {
+        const score = this.getLootPriorityScore(drop, dSq);
+        if (score > bestScore) {
+          bestScore = score;
+          bestNonGold = drop;
+        }
       }
     }
 
-    if (closestNonGold) {
-      _projVec.set(closestNonGold.pos.x, 1.1, closestNonGold.pos.z).project(this.camera);
+    if (bestNonGold) {
+      const showWorldLabel =
+        bestNonGold.kind === 'booster' ||
+        (bestNonGold.kind === 'equipment' &&
+          bestNonGold.item !== undefined &&
+          (bestNonGold.item.slot === 'weapon' ||
+            bestNonGold.item.rarity === 'rare' ||
+            bestNonGold.item.rarity === 'epic' ||
+            bestNonGold.item.rarity === 'legendary'));
+
+      _projVec.set(bestNonGold.pos.x, 0.25, bestNonGold.pos.z).project(this.camera);
+      const rawX = THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 14, 86);
+      let rawY = THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 20, 74);
+
+      // Keep floating ground labels out of the immediate center hero/swing zone
+      if (rawX > 36 && rawX < 64 && rawY > 34 && rawY < 62) {
+        rawY = 64;
+      }
+
       this.nearbyLoot = {
-        id: closestNonGold.id,
-        kind: closestNonGold.kind as 'equipment' | 'upgrade_stone' | 'booster',
-        item: closestNonGold.item,
-        boosterId: closestNonGold.boosterId,
-        amount: closestNonGold.amount,
-        screenX: THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 12, 88),
-        screenY: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 16, 78),
+        id: bestNonGold.id,
+        kind: bestNonGold.kind as 'equipment' | 'upgrade_stone' | 'booster',
+        item: bestNonGold.item,
+        boosterId: bestNonGold.boosterId,
+        amount: bestNonGold.amount,
+        screenX: rawX,
+        screenY: rawY,
+        showWorldLabel,
       };
     } else {
       this.nearbyLoot = null;
@@ -2894,9 +2955,14 @@ export class ArpgEngine {
         boss.rig.root.position.x - this.playerPos.x,
         boss.rig.root.position.z - this.playerPos.z,
       );
-      if (dist <= 19 || boss.hp < boss.maxHp || this.activeTarget?.id === boss.id) {
+      const engaged =
+        boss.hp < boss.maxHp ||
+        this.activeTarget?.id === boss.id ||
+        (boss.telegraphTimer ?? 0) > 0 ||
+        dist <= 11.5;
+      if (engaged || dist <= 17.5) {
         _projVec
-          .set(boss.rig.root.position.x, 3.65, boss.rig.root.position.z)
+          .set(boss.rig.root.position.x, 3.45, boss.rig.root.position.z)
           .project(this.camera);
         if (_projVec.z <= 1) {
           bossOverhead = {
@@ -2904,12 +2970,60 @@ export class ArpgEngine {
             hp: boss.hp,
             maxHp: boss.maxHp,
             screenX: THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 14, 86),
-            screenY: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 10, 72),
+            screenY: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 12, 70),
             telegraphing: (boss.telegraphTimer ?? 0) > 0,
+            engaged,
           };
         }
       }
     }
+
+    // Collect up to 3 active combat / targeted monster micro-bars (skip distant/idle mobs)
+    const inSafeZone = this.playerPos.length() < SAFE_ZONE_RADIUS;
+    const overheadCandidates: Array<EnemyOverheadHud & { priority: number }> = [];
+    for (const enemy of this.enemies) {
+      if (enemy.dead || enemy.kind === 'boss') continue;
+      const dist = Math.hypot(
+        enemy.rig.root.position.x - this.playerPos.x,
+        enemy.rig.root.position.z - this.playerPos.z,
+      );
+      const isTarget = this.activeTarget?.id === enemy.id;
+      const engaged =
+        enemy.hp < enemy.maxHp ||
+        enemy.isWindingUp ||
+        (!inSafeZone && dist <= enemy.aggroRange && dist <= 9.2);
+
+      if (!isTarget && (!engaged || dist > 11.5)) continue;
+
+      _projVec
+        .set(
+          enemy.rig.root.position.x,
+          enemy.kind === 'oni' ? 2.42 : 1.52,
+          enemy.rig.root.position.z,
+        )
+        .project(this.camera);
+      if (_projVec.z > 1) continue;
+
+      const screenX = (_projVec.x * 0.5 + 0.5) * 100;
+      const screenY = (-_projVec.y * 0.5 + 0.5) * 100;
+      if (screenX < 6 || screenX > 94 || screenY < 10 || screenY > 82) continue;
+
+      overheadCandidates.push({
+        id: enemy.id,
+        nameKey: enemy.nameKey as 'shadowWolfName' | 'cursedOniName',
+        hp: enemy.hp,
+        maxHp: enemy.maxHp,
+        screenX,
+        screenY,
+        isTarget,
+        engaged,
+        priority: (isTarget ? 100 : 0) + (enemy.hp < enemy.maxHp ? 30 : 0) - dist,
+      });
+    }
+    overheadCandidates.sort((a, b) => b.priority - a.priority);
+    const enemyOverheads: EnemyOverheadHud[] = overheadCandidates.slice(0, 3).map(
+      ({ priority: _ignored, ...rest }) => rest,
+    );
 
     this.callbacks.onHudUpdate({
       hp: Math.ceil(this.hp),
@@ -2920,7 +3034,7 @@ export class ArpgEngine {
       maxXp: this.maxXp,
       level: this.level,
       comboStep: this.comboResetTimer > 0 ? this.comboStep : 0,
-      inSafeZone: this.playerPos.length() < SAFE_ZONE_RADIUS,
+      inSafeZone,
       nearBlacksmith: this.nearBlacksmith,
       nearbyLoot: this.nearbyLoot,
       stonesDestroyed: this.stonesDestroyed,
@@ -2935,6 +3049,7 @@ export class ArpgEngine {
       },
       target: this.activeTarget,
       bossOverhead,
+      enemyOverheads,
     });
   }
 
